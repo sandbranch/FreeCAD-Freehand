@@ -33,7 +33,7 @@ class PushPullFaceCommand:
     def Activated(self):
         sel = FreeCADGui.Selection.getSelectionEx()[0]
         base_feature = sel.Object
-        face_index = int(sel.SubElementNames[0].replace("Face", ""))
+        face = sel.SubObjects[0]
 
         distance, ok = QtGui.QInputDialog.getDouble(
             FreeCADGui.getMainWindow(),
@@ -46,7 +46,7 @@ class PushPullFaceCommand:
 
         doc = base_feature.Document
         try:
-            make_push_pull(doc, base_feature, face_index, distance)
+            make_push_pull(doc, base_feature, face, distance)
             doc.recompute()
         except ValueError as e:
             QtGui.QMessageBox.warning(FreeCADGui.getMainWindow(), "Push/Pull failed", str(e))
