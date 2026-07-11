@@ -33,10 +33,13 @@ except Exception as e:
     import traceback
     traceback.print_exc()
 
-print("\n=== now add our PartDesign::FeaturePython on top, chained to the box ===")
+print("\n=== now add our PartDesign::FeaturePython on top, chained to body.Tip (not box directly) ===")
 try:
+    prior_tip = body.Tip
+    print("body.Tip before chaining (expect auto-created BaseFeature wrapper, not 'Box'):", prior_tip.Name, prior_tip.TypeId)
+
     pp = doc.addObject("PartDesign::FeaturePython", "PushPull")
-    pp.BaseFeature = box
+    pp.BaseFeature = prior_tip
     body.Group = list(body.Group) + [pp]
     body.Tip = pp
 
