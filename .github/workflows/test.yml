@@ -37,3 +37,33 @@ jobs:
             echo "::error::test_feature_headless.py did not complete successfully - see output above"
             exit 1
           fi
+
+      - name: Run GUI command tests (offscreen)
+        env:
+          # No display on this runner, and no Xvfb/xvfb-run needed either -
+          # Qt's own "offscreen" platform plugin is enough to run the real
+          # GUI-mode freecad binary (not freecadcmd - FreeCADGui/PySide
+          # aren't available there) headlessly. Confirmed empirically that
+          # this actually renders/runs correctly, not just that it doesn't
+          # crash - see CLAUDE.md "CI" section.
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          rm -f spikes/gui_command_test_out.txt
+          ./squashfs-root/usr/bin/freecad spikes/gui_command_test.py > /tmp/gui_test_stdout.log 2>&1 || true
+          cat /tmp/gui_test_stdout.log
+          # GUI-mode freecad has the same footgun as freecadcmd: it can exit
+          # 0 even after an uncaught exception in the script (the script
+          # writes its own log file instead of using stdout, since GUI mode
+          # redirects print() to the in-app Report View - see CLAUDE.md
+          # Spike 4's GUI-scripting note). Check the script's own log, not
+          # just the process exit code.
+          if [ ! -f spikes/gui_command_test_out.txt ]; then
+            echo "::error::gui_command_test.py produced no output file - the process likely crashed before writing one"
+            exit 1
+          fi
+          cat spikes/gui_command_test_out.txt
+          if ! grep -q "All assertions passed." spikes/gui_command_test_out.txt; then
+            echo "::error::gui_command_test.py did not complete successfully - see output above"
+            exit 1
+          fi
+          rm -f spikes/gui_command_test_out.txt
