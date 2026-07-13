@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  headless-test:
+    runs-on: ubuntu-latest
+    env:
+      # Pin explicitly and bump deliberately - see CLAUDE.md "CI" section for
+      # why an AppImage (not apt/conda/Docker) is what this job uses.
+      FREECAD_VERSION: "1.1.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and extract FreeCAD AppImage
+        run: |
+          curl -sL -o FreeCAD.AppImage \
+            "https://github.com/FreeCAD/FreeCAD/releases/download/${FREECAD_VERSION}/FreeCAD_${FREECAD_VERSION}-Linux-x86_64-py311.AppImage"
+          chmod +x FreeCAD.AppImage
+          # --appimage-extract avoids needing FUSE, which GitHub-hosted
+          # runners don't have set up by default.
+          ./FreeCAD.AppImage --appimage-extract
+
+      - name: Run headless feature tests
+        run: |
+          OUT=$(./squashfs-root/usr/bin/freecadcmd spikes/test_feature_headless.py 2>&1)
+          echo "$OUT"
+          # freecadcmd swallows uncaught exceptions from the script and
+          # always exits 0 (prints "Exception while processing file: ... []"
+          # instead of propagating a real exit code) - confirmed empirically,
+          # see CLAUDE.md "CI" section. The only reliable pass signal is the
+          # test script's own final success marker actually being present.
+          if ! grep -q "All assertions passed." <<< "$OUT"; then
+            echo "::error::test_feature_headless.py did not complete successfully - see output above"
+            exit 1
+          fi

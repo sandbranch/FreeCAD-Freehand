@@ -9,10 +9,16 @@ face-reference stability work): faces are now found by centroid+normal, not
 by a positional index that BRepFeat_MakePrism doesn't preserve.
 
 Run with: flatpak run --command=freecadcmd org.freecad.FreeCAD test_feature_headless.py
+(or any other freecadcmd, e.g. an extracted AppImage - see CI workflow).
+
+Asserts on every checked value, not just prints - an uncaught AssertionError
+here is what makes CI able to detect a regression, not just a human eyeballing
+console output.
 """
+import os
 import sys
 
-sys.path.insert(0, "/home/david/code/PushPull")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import FreeCAD as App
 from pushpull.feature import make_push_pull
@@ -35,15 +41,22 @@ doc.recompute()
 pp = make_push_pull(doc, box, top_face(box.Shape), 5.0)
 doc.recompute()
 print("after push +5: valid=", pp.Shape.isValid(), "vol=", pp.Shape.Volume, "(expect 1500)")
+assert pp.Shape.isValid()
+assert abs(pp.Shape.Volume - 1500) < 1e-6
 print("pp.TypeId:", pp.TypeId, "(expect PartDesign::FeaturePython)")
+assert pp.TypeId == "PartDesign::FeaturePython"
 
 body = pp.getParentGeoFeatureGroup()
 print("pp landed in a Body:", body.Name if body else None, body.TypeId if body else None)
+assert body is not None and body.TypeId == "PartDesign::Body"
 print("Body.Tip:", body.Tip.Name, "(expect PushPull)")
+assert body.Tip.Name == "PushPull"
 
 pp.Distance = -3.0
 doc.recompute()
 print("after edit to -3 (pull): valid=", pp.Shape.isValid(), "vol=", pp.Shape.Volume, "(expect 700)")
+assert pp.Shape.isValid()
+assert abs(pp.Shape.Volume - 700) < 1e-6
 
 # Chaining a second push-pull should reuse the same Body (not create a
 # second one) and chain onto the existing Tip - the object the user
@@ -55,8 +68,12 @@ pp3 = make_push_pull(doc, pp, top_face(pp.Shape), 2.0)
 doc.recompute()
 print("second push-pull's Body:", pp3.getParentGeoFeatureGroup().Name, "(expect same Body, not a new one)")
 print("same Body object?", pp3.getParentGeoFeatureGroup() is body)
+assert pp3.getParentGeoFeatureGroup() is body
 print("after chained push +2: valid=", pp3.Shape.isValid(), "vol=", pp3.Shape.Volume, "(expect 900)")
+assert pp3.Shape.isValid()
+assert abs(pp3.Shape.Volume - 900) < 1e-6
 print("Body.Tip:", body.Tip.Name, "(expect PushPull001, the second one)")
+assert body.Tip.Name == "PushPull001"
 
 # error path: a PULL deeper than the material (Spike 2's empty-shape case -
 # pushing outward has no such limit, only cutting into finite material does)
@@ -67,6 +84,8 @@ print("recompute() returned:", n, "(objects recomputed)")
 print("pp2.State:", pp2.State)
 print("pp2 has an error?", pp2.isError() if hasattr(pp2, "isError") else "no isError()")
 print("pp2.Shape.Faces:", len(pp2.Shape.Faces))
+assert "Invalid" in pp2.State
+assert len(pp2.Shape.Faces) == 0
 
 print("\n=== upstream-edit stability (geometric matching, not FaceIndex) ===")
 # The real-world trigger for face-reference instability isn't just chained
@@ -86,10 +105,13 @@ doc2.recompute()
 ppA = make_push_pull(doc2, box2, top_face(box2.Shape), 5.0)
 doc2.recompute()
 print("initial push +5 on 10x10x10 box: vol=", ppA.Shape.Volume, "(expect 1500)")
+assert abs(ppA.Shape.Volume - 1500) < 1e-6
 
 box2.Length = 20
 doc2.recompute()
 print("after upstream box2.Length -> 20: valid=", ppA.Shape.isValid(),
       "vol=", ppA.Shape.Volume, "(expect 3000 = 20*10*15, NOT still-1500 or garbage)")
+assert ppA.Shape.isValid()
+assert abs(ppA.Shape.Volume - 3000) < 1e-6
 
-print("\nDone.")
+print("\nAll assertions passed.")
