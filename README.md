@@ -1,5 +1,7 @@
 # PushPull
 
+[![Test](https://github.com/katalystnord/PushPull/workflows/Test/badge.svg)](https://github.com/katalystnord/PushPull/actions/workflows/test.yml)
+
 A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Select a planar face on any solid and push or pull it to add or remove material — SketchUp's core modeling idea, brought to FreeCAD's native parametric feature tree.
 
 **Status: early, functional prototype.** The core mechanic works and is verified end-to-end in a real FreeCAD GUI, but this hasn't been used outside of development yet. See [CLAUDE.md](CLAUDE.md) for the full technical log, decisions, and open questions.
