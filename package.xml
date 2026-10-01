@@ -6,7 +6,7 @@
   <date>2026-07-10</date>
   <maintainer email="david@katalystnord.com">David</maintainer>
   <license file="LICENSE">LGPL-2.1-or-later</license>
-  <url type="repository" branch="main">https://github.com/katalystnord/FreeCAD-PushPull.git</url>
+  <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-PushPull.git</url>
   <freecad-min>1.0</freecad-min>
   <content>
     <workbench>
