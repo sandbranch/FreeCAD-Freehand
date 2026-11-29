@@ -1,0 +1,206 @@
+
+### cyl_boss: base vol=785.3982 valid=True faces=3 target=Cylinder area=314.159
+  PASS fill      d=+1.0    31.9ms  valid=True solids=1 faces=5 vol=1130.9734 exp=1130.9734 relerr=3.7e-10
+  PASS fill      d=-1.0    24.4ms  valid=True solids=1 faces=3 vol=502.6548 exp=502.6548 relerr=3.4e-16
+  PASS thick_arc d=+1.0     4.9ms  valid=True solids=1 faces=3 vol=1130.9734 exp=1130.9734 relerr=2.0e-16
+  PASS thick_arc d=-1.0     3.6ms  valid=True solids=1 faces=3 vol=502.6548 exp=502.6548 relerr=3.4e-16
+  PASS thick_int d=+1.0     5.2ms  valid=True solids=1 faces=3 vol=1130.9734 exp=1130.9734 relerr=0.0e+00
+  PASS thick_int d=-1.0     5.1ms  valid=True solids=1 faces=3 vol=502.6548 exp=502.6548 relerr=3.4e-16
+  FAIL sew       d=+1.0     0.9ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL sew       d=-1.0     0.9ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL replace   d=+1.0     8.1ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-1.0     0.7ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+1.0     0.3ms  valid=True solids=1 faces=3 vol=785.3982 exp=1130.9734 relerr=3.1e-01
+  FAIL defeat    d=-1.0     0.3ms  valid=True solids=1 faces=3 vol=785.3982 exp=502.6548 relerr=5.6e-01
+
+### through_hole: base vol=8214.6018 valid=True faces=7 target=Cylinder area=314.159
+  PASS fill      d=+1.0    17.9ms  valid=True solids=1 faces=9 vol=8497.3452 exp=8497.3452 relerr=4.0e-11
+  PASS fill      d=-1.0    18.7ms  valid=True solids=1 faces=7 vol=7869.0266 exp=7869.0266 relerr=0.0e+00
+  FAIL thick_arc d=+1.0     0.9ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0     7.5ms  valid=True solids=2 faces=10 vol=8214.6018 exp=7869.0266 relerr=4.4e-02
+  FAIL thick_int d=+1.0     2.1ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0     7.6ms  valid=True solids=2 faces=10 vol=8214.6018 exp=7869.0266 relerr=4.4e-02
+  FAIL sew       d=+1.0     1.4ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     1.3ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL replace   d=+1.0     2.3ms  valid=True solids=0 faces=7 vol=0.0000 exp=8497.3452 relerr=1.0e+00
+  FAIL replace   d=-1.0     2.2ms  valid=True solids=0 faces=7 vol=0.0000 exp=7869.0266 relerr=1.0e+00
+  FAIL defeat    d=+1.0     4.3ms  valid=True solids=1 faces=6 vol=9000.0000 exp=8497.3452 relerr=5.9e-02
+  FAIL defeat    d=-1.0     4.1ms  valid=True solids=1 faces=6 vol=9000.0000 exp=7869.0266 relerr=1.4e-01
+
+### blind_hole: base vol=8528.7611 valid=True faces=8 target=Cylinder area=188.496
+  PASS fill      d=+1.0    22.6ms  valid=True solids=1 faces=9 vol=8698.4071 exp=8698.4071 relerr=1.6e-11
+  PASS fill      d=-1.0    21.4ms  valid=True solids=1 faces=9 vol=8321.4160 exp=8321.4160 relerr=6.2e-12
+  FAIL thick_arc d=+1.0     0.7ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0     6.9ms  valid=True solids=2 faces=11 vol=8528.7611 exp=8321.4160 relerr=2.5e-02
+  FAIL thick_int d=+1.0     1.7ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0     5.7ms  valid=True solids=1 faces=8 vol=8528.7611 exp=8321.4160 relerr=2.5e-02
+  FAIL sew       d=+1.0     1.4ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     1.4ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL replace   d=+1.0     2.2ms  valid=True solids=0 faces=8 vol=0.0000 exp=8698.4071 relerr=1.0e+00
+  FAIL replace   d=-1.0     2.1ms  valid=True solids=0 faces=8 vol=0.0000 exp=8321.4160 relerr=1.0e+00
+  FAIL defeat    d=+1.0     3.5ms  valid=True solids=1 faces=8 vol=8528.7611 exp=8698.4071 relerr=2.0e-02
+  FAIL defeat    d=-1.0     3.1ms  valid=True solids=1 faces=8 vol=8528.7611 exp=8321.4160 relerr=2.5e-02
+
+### boss_on_plate: base vol=5285.3982 valid=True faces=8 target=Cylinder area=314.159
+  PASS fill      d=+1.0    23.4ms  valid=True solids=1 faces=9 vol=5630.9734 exp=5630.9734 relerr=7.2e-11
+  PASS fill      d=-1.0    22.2ms  valid=True solids=1 faces=9 vol=5002.6548 exp=5002.6548 relerr=6.1e-12
+  FAIL thick_arc d=+1.0     0.7ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0     5.7ms  valid=False solids=1 faces=3 vol=502.6548 exp=5002.6548 relerr=9.0e-01
+  FAIL thick_int d=+1.0     1.8ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0     2.1ms  EXC OCCError: BRep_API: command not done
+  FAIL sew       d=+1.0     1.4ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     1.6ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL replace   d=+1.0     1.7ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-1.0     1.7ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+1.0     3.7ms  valid=True solids=1 faces=8 vol=5285.3982 exp=5630.9734 relerr=6.1e-02
+  FAIL defeat    d=-1.0     2.7ms  valid=True solids=1 faces=8 vol=5285.3982 exp=5002.6548 relerr=5.7e-02
+
+### cone: base vol=408.4070 valid=True faces=3 target=Cone area=229.594
+  FAIL fill      d=+1.0     5.8ms  valid=True solids=1 faces=5 vol=669.4173 exp=672.2447 relerr=4.2e-03
+  FAIL fill      d=-1.0     5.7ms  valid=True solids=1 faces=4 vol=214.3121 exp=213.0561 relerr=5.9e-03
+  PASS thick_arc d=+1.0     6.5ms  valid=True solids=1 faces=3 vol=672.2447 exp=672.2447 relerr=1.7e-16
+  PASS thick_arc d=-1.0     5.7ms  valid=True solids=1 faces=3 vol=213.0561 exp=213.0561 relerr=0.0e+00
+  PASS thick_int d=+1.0     6.7ms  valid=True solids=1 faces=3 vol=672.2447 exp=672.2447 relerr=1.7e-16
+  PASS thick_int d=-1.0     6.7ms  valid=True solids=1 faces=3 vol=213.0561 exp=213.0561 relerr=0.0e+00
+  FAIL sew       d=+1.0     0.7ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL sew       d=-1.0     0.6ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL replace   d=+1.0     0.6ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-1.0     0.7ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+1.0     0.3ms  valid=True solids=1 faces=3 vol=408.4070 exp=672.2447 relerr=3.9e-01
+  FAIL defeat    d=-1.0     0.3ms  valid=True solids=1 faces=3 vol=408.4070 exp=213.0561 relerr=9.2e-01
+
+### countersink: base vol=8350.7375 valid=True faces=8 target=Cone area=244.359
+  FAIL fill      d=+1.0     5.2ms  valid=True solids=1 faces=10 vol=8579.3881 exp=8547.7925 relerr=3.7e-03
+  FAIL fill      d=-1.0     4.7ms  valid=True solids=1 faces=10 vol=8090.6710 exp=8053.1516 relerr=4.7e-03
+  FAIL thick_arc d=+1.0     2.5ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0     2.5ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=+1.0     2.8ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0     5.6ms  EXC OCCError: BRep_API: command not done
+  FAIL sew       d=+1.0     1.9ms  EXC RuntimeError: sewn shell is open (7 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     1.6ms  EXC RuntimeError: sewn shell is open (7 faces): offset face does not meet its neighbours
+  FAIL replace   d=+1.0     2.4ms  valid=True solids=0 faces=8 vol=0.0000 exp=8547.7925 relerr=1.0e+00
+  FAIL replace   d=-1.0     2.3ms  valid=True solids=0 faces=8 vol=0.0000 exp=8053.1516 relerr=1.0e+00
+  FAIL defeat    d=+1.0     6.2ms  valid=True solids=1 faces=7 vol=8717.2567 exp=8547.7925 relerr=2.0e-02
+  FAIL defeat    d=-1.0     6.1ms  valid=True solids=1 faces=7 vol=8717.2567 exp=8053.1516 relerr=8.2e-02
+
+### sphere: base vol=523.5988 valid=True faces=1 target=Sphere area=314.159
+  FAIL fill      d=+1.0     0.2ms  EXC CADKernelError: no closed bounds
+  FAIL fill      d=-1.0     0.2ms  EXC CADKernelError: no closed bounds
+  FAIL thick_arc d=+1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_arc d=-1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_int d=+1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_int d=-1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL sew       d=+1.0     0.3ms  EXC RuntimeError: sewing left a Face with 1 faces and no shell
+  FAIL sew       d=-1.0     0.3ms  EXC RuntimeError: sewing left a Face with 1 faces and no shell
+  PASS replace   d=+1.0     1.0ms  valid=True solids=1 faces=1 vol=904.7787 exp=904.7787 relerr=1.3e-16
+  PASS replace   d=-1.0     1.1ms  valid=True solids=1 faces=1 vol=268.0826 exp=268.0826 relerr=2.1e-16
+  FAIL defeat    d=+1.0     7.8ms  valid=True solids=1 faces=1 vol=523.5988 exp=904.7787 relerr=4.2e-01
+  FAIL defeat    d=-1.0     0.0ms  valid=True solids=1 faces=1 vol=523.5988 exp=268.0826 relerr=9.5e-01
+
+### hemisphere: base vol=261.7994 valid=True faces=2 target=Sphere area=157.080
+  FAIL fill      d=+1.0    10.0ms  EXC ValueError: Null shape
+  FAIL fill      d=-1.0     9.6ms  EXC ValueError: Null shape
+  PASS thick_arc d=+1.0     3.1ms  valid=True solids=1 faces=2 vol=452.3893 exp=452.3893 relerr=2.5e-16
+  PASS thick_arc d=-1.0     3.9ms  valid=True solids=1 faces=2 vol=134.0413 exp=134.0413 relerr=2.1e-16
+  PASS thick_int d=+1.0     5.8ms  valid=True solids=1 faces=2 vol=452.3893 exp=452.3893 relerr=0.0e+00
+  PASS thick_int d=-1.0     4.2ms  valid=True solids=1 faces=2 vol=134.0413 exp=134.0413 relerr=2.1e-16
+  FAIL sew       d=+1.0     0.5ms  EXC RuntimeError: sewing left a Compound with 2 faces and no shell
+  FAIL sew       d=-1.0     0.5ms  EXC RuntimeError: sewing left a Compound with 2 faces and no shell
+  FAIL replace   d=+1.0     0.6ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-1.0     0.5ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+1.0     0.1ms  valid=True solids=1 faces=2 vol=261.7994 exp=452.3893 relerr=4.2e-01
+  FAIL defeat    d=-1.0     0.1ms  valid=True solids=1 faces=2 vol=261.7994 exp=134.0413 relerr=9.5e-01
+
+### sphere_cap: base vol=113.0973 valid=True faces=2 target=Sphere area=94.248
+  FAIL fill      d=+1.0     1.9ms  EXC ValueError: Null shape
+  FAIL fill      d=-1.0     2.1ms  EXC ValueError: Null shape
+  PASS thick_arc d=+1.0     3.7ms  valid=True solids=1 faces=2 vol=234.5723 exp=234.5723 relerr=6.1e-16
+  PASS thick_arc d=-1.0     3.9ms  valid=True solids=1 faces=2 vol=41.8879 exp=41.8879 relerr=1.4e-15
+  PASS thick_int d=+1.0     3.6ms  valid=True solids=1 faces=2 vol=234.5723 exp=234.5723 relerr=6.1e-16
+  PASS thick_int d=-1.0     4.0ms  valid=True solids=1 faces=2 vol=41.8879 exp=41.8879 relerr=1.4e-15
+  FAIL sew       d=+1.0     0.5ms  EXC RuntimeError: sewing left a Compound with 2 faces and no shell
+  FAIL sew       d=-1.0     0.6ms  EXC RuntimeError: sewing left a Compound with 2 faces and no shell
+  FAIL replace   d=+1.0     0.7ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-1.0     0.6ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+1.0     0.1ms  valid=True solids=1 faces=2 vol=113.0973 exp=234.5723 relerr=5.2e-01
+  FAIL defeat    d=-1.0     0.1ms  valid=True solids=1 faces=2 vol=113.0973 exp=41.8879 relerr=1.7e+00
+
+### torus: base vol=1776.5288 valid=True faces=1 target=Toroid area=1184.353
+  FAIL fill      d=+1.0     0.2ms  EXC CADKernelError: no closed bounds
+  FAIL fill      d=-1.0     0.2ms  EXC CADKernelError: no closed bounds
+  FAIL thick_arc d=+1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_arc d=-1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_int d=+1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL thick_int d=-1.0     0.0ms  EXC ValueError: Null input shape
+  FAIL sew       d=+1.0     0.4ms  EXC RuntimeError: sewing left a Face with 1 faces and no shell
+  FAIL sew       d=-1.0     0.3ms  EXC RuntimeError: sewing left a Face with 1 faces and no shell
+  PASS replace   d=+1.0     1.0ms  valid=True solids=1 faces=1 vol=3158.2734 exp=3158.2734 relerr=1.4e-16
+  PASS replace   d=-1.0     1.1ms  valid=True solids=1 faces=1 vol=789.5684 exp=789.5684 relerr=5.8e-16
+  FAIL defeat    d=+1.0     0.1ms  valid=True solids=1 faces=1 vol=1776.5288 exp=3158.2734 relerr=4.4e-01
+  FAIL defeat    d=-1.0     0.1ms  valid=True solids=1 faces=1 vol=1776.5288 exp=789.5684 relerr=1.2e+00
+
+### box_fillet: base vol=7961.3717 valid=True faces=7 target=Cylinder area=94.248
+  FAIL fill      d=+1.0    15.3ms  valid=True solids=1 faces=11 dV=+109.956 vs d*A=+94.248 (rel 16.67%)
+  FAIL fill      d=-1.0    20.4ms  valid=True solids=1 faces=9 dV=-78.540 vs d*A=-94.248 (rel 16.67%)
+  FAIL thick_arc d=+1.0     2.3ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0     0.7ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=+1.0     3.6ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0     4.6ms  valid=True solids=0 faces=0 dV=-7961.372 vs d*A=-94.248 (rel 8347.28%)
+  FAIL sew       d=+1.0     1.3ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     1.3ms  EXC RuntimeError: sewn shell is open (6 faces): offset face does not meet its neighbours
+  FAIL replace   d=+1.0     1.9ms  valid=True solids=0 faces=7 dV=-7961.372 vs d*A=+94.248 (rel 8547.28%)
+  FAIL replace   d=-1.0     1.8ms  valid=True solids=0 faces=7 dV=-7961.372 vs d*A=-94.248 (rel 8347.28%)
+  FAIL defeat    d=+1.0    13.3ms  valid=True solids=1 faces=6 dV=+38.628 vs d*A=+94.248 (rel 59.01%)
+  FAIL defeat    d=-1.0    14.8ms  valid=True solids=1 faces=6 dV=+38.628 vs d*A=-94.248 (rel 140.99%)
+
+### cyl_top_fillet: base vol=778.9574 valid=True faces=4 target=Toroid area=45.762
+  FAIL fill      d=+1.0   562.1ms  valid=True solids=1 faces=6 dV=+73.878 vs d*A=+45.762 (rel 61.44%)
+  FAIL fill      d=-1.0     0.1ms  EXC CADKernelError: BRepOffsetAPI_MakeOffsetShape not done
+  FAIL thick_arc d=+1.0     2.2ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_arc d=-1.0    12.2ms  valid=True solids=0 faces=0 dV=-778.957 vs d*A=-45.762 (rel 1602.21%)
+  FAIL thick_int d=+1.0     2.3ms  EXC OCCError: BRep_API: command not done
+  FAIL thick_int d=-1.0    11.8ms  valid=True solids=0 faces=0 dV=-778.957 vs d*A=-45.762 (rel 1602.21%)
+  FAIL sew       d=+1.0     0.9ms  EXC RuntimeError: sewn shell is open (2 faces): offset face does not meet its neighbours
+  FAIL sew       d=-1.0     0.1ms  EXC CADKernelError: BRepOffsetAPI_MakeOffsetShape not done
+  FAIL replace   d=+1.0     1.1ms  valid=True solids=0 faces=4 dV=-778.957 vs d*A=+45.762 (rel 1802.21%)
+  FAIL replace   d=-1.0     0.1ms  EXC CADKernelError: BRepOffsetAPI_MakeOffsetShape not done
+  FAIL defeat    d=+1.0     4.8ms  valid=True solids=1 faces=3 dV=+6.441 vs d*A=+45.762 (rel 85.93%)
+  FAIL defeat    d=-1.0     4.0ms  valid=True solids=1 faces=3 dV=+6.441 vs d*A=-45.762 (rel 114.07%)
+
+### bspline_loft: base vol=685.9144 valid=True faces=3 target=BSplineSurface area=303.429
+  PASS fill      d=+0.3   175.8ms  valid=True solids=1 faces=5 dV=+93.868 vs d*A=+91.029 (rel 3.12%)
+  FAIL fill      d=-0.3   147.9ms  valid=True solids=1 faces=3 dV=-0.000 vs d*A=-91.029 (rel 100.00%)
+  PASS thick_arc d=+0.3   237.4ms  valid=True solids=1 faces=3 dV=+93.866 vs d*A=+91.029 (rel 3.12%)
+  PASS thick_arc d=-0.3   242.5ms  valid=True solids=1 faces=3 dV=-88.145 vs d*A=-91.029 (rel 3.17%)
+  PASS thick_int d=+0.3   318.4ms  valid=True solids=1 faces=3 dV=+93.866 vs d*A=+91.029 (rel 3.12%)
+  PASS thick_int d=-0.3   306.4ms  valid=True solids=1 faces=3 dV=-88.145 vs d*A=-91.029 (rel 3.17%)
+  FAIL sew       d=+0.3     2.7ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL sew       d=-0.3     2.6ms  EXC RuntimeError: sewing left a Compound with 3 faces and no shell
+  FAIL replace   d=+0.3     4.3ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-0.3     3.8ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+0.3     2.4ms  valid=True solids=1 faces=3 dV=+0.000 vs d*A=+91.029 (rel 100.00%)
+  FAIL defeat    d=-0.3     0.3ms  valid=True solids=1 faces=3 dV=+0.000 vs d*A=-91.029 (rel 100.00%)
+
+### bspline_wavy_wall: base vol=4148.0634 valid=True faces=6 target=SurfaceOfExtrusion area=226.868
+  PASS fill      d=+0.3   201.7ms  valid=True solids=1 faces=10 dV=+68.990 vs d*A=+68.060 (rel 1.37%)
+  PASS fill      d=-0.3   193.4ms  valid=True solids=1 faces=8 dV=-67.333 vs d*A=-68.060 (rel 1.07%)
+  FAIL thick_arc d=+0.3   174.1ms  valid=True solids=1 faces=6 dV=-4080.229 vs d*A=+68.060 (rel 6095.02%)
+  PASS thick_arc d=-0.3   142.7ms  valid=True solids=1 faces=6 dV=-68.429 vs d*A=-68.060 (rel 0.54%)
+  FAIL thick_int d=+0.3   143.1ms  valid=True solids=1 faces=6 dV=-4080.229 vs d*A=+68.060 (rel 6095.02%)
+  PASS thick_int d=-0.3   231.0ms  valid=True solids=1 faces=6 dV=-68.446 vs d*A=-68.060 (rel 0.57%)
+  FAIL sew       d=+0.3     2.8ms  EXC RuntimeError: sewn shell is open (5 faces): offset face does not meet its neighbours
+  FAIL sew       d=-0.3     2.5ms  EXC RuntimeError: sewn shell is open (5 faces): offset face does not meet its neighbours
+  FAIL replace   d=+0.3     3.2ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL replace   d=-0.3     3.1ms  EXC RuntimeError: check failed, shape may be empty
+  FAIL defeat    d=+0.3    10.3ms  valid=True solids=1 faces=6 dV=+0.000 vs d*A=+68.060 (rel 100.00%)
+  FAIL defeat    d=-0.3    10.1ms  valid=True solids=1 faces=6 dV=+0.000 vs d*A=-68.060 (rel 100.00%)
+
+=== summary: passes per approach (of 28 ) ===
+  fill      11   blind_hole+ blind_hole- boss_on_plate+ boss_on_plate- bspline_loft+ bspline_wavy_wall+ bspline_wavy_wall- cyl_boss+ cyl_boss- through_hole+ through_hole-
+  thick_arc 11   bspline_loft+ bspline_loft- bspline_wavy_wall- cone+ cone- cyl_boss+ cyl_boss- hemisphere+ hemisphere- sphere_cap+ sphere_cap-
+  thick_int 11   bspline_loft+ bspline_loft- bspline_wavy_wall- cone+ cone- cyl_boss+ cyl_boss- hemisphere+ hemisphere- sphere_cap+ sphere_cap-
+  sew        0   
+  replace    4   sphere+ sphere- torus+ torus-
+  defeat     0   
+SPIKE_DONE
+

@@ -1,0 +1,69 @@
+Thick002: BRep_API: command not done
+Thick004: BRep_API: command not done
+Thick006: BRep_API: command not done
+Thick007: BRep_API: command not done
+Thick010: BRep_API: command not done
+Thick011: BRep_API: command not done
+<Exception> TopoShapeExpansion.cpp(3069): Null input shape
+<Exception> TopoShapeExpansion.cpp(2534): no closed bounds
+Thick012: Null input shape
+Off012: no closed bounds
+Thick013: Null input shape
+Off013: no closed bounds
+Thick018: Null input shape
+Off018: no closed bounds
+Thick019: Null input shape
+Off019: no closed bounds
+Thick020: BRep_API: command not done
+Thick022: BRep_API: command not done
+<Exception> TopoShapeExpansion.cpp(2511): BRepOffsetAPI_MakeOffsetShape not done
+Off023: BRepOffsetAPI_MakeOffsetShape not done
+cyl_boss        d=+1 Part::Thickness valid=True solids=1 vol=1130.9734 exp=1130.9734 relerr=0.0e+00
+cyl_boss        d=+1 Part::Offset    valid=True solids=1 vol=1130.9734 exp=1130.9734 relerr=3.7e-10
+cyl_boss        d=-1 Part::Thickness valid=True solids=1 vol=502.6548 exp=502.6548 relerr=3.4e-16
+cyl_boss        d=-1 Part::Offset    valid=True solids=1 vol=502.6548 exp=502.6548 relerr=3.4e-16
+through_hole    d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+through_hole    d=+1 Part::Offset    valid=True solids=1 vol=8497.3452 exp=8497.3452 relerr=4.0e-11
+through_hole    d=-1 Part::Thickness valid=True solids=2 vol=8214.6018 exp=7869.0266 relerr=4.4e-02
+through_hole    d=-1 Part::Offset    valid=True solids=1 vol=7869.0266 exp=7869.0266 relerr=0.0e+00
+blind_hole      d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+blind_hole      d=+1 Part::Offset    valid=True solids=1 vol=8698.4071 exp=8698.4071 relerr=1.6e-11
+blind_hole      d=-1 Part::Thickness valid=True solids=1 vol=8528.7611 exp=8321.4160 relerr=2.5e-02
+blind_hole      d=-1 Part::Offset    valid=True solids=1 vol=8321.4160 exp=8321.4160 relerr=6.2e-12
+boss_on_plate   d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+boss_on_plate   d=+1 Part::Offset    valid=True solids=1 vol=5630.9734 exp=5630.9734 relerr=7.2e-11
+boss_on_plate   d=-1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+boss_on_plate   d=-1 Part::Offset    valid=True solids=1 vol=5002.6548 exp=5002.6548 relerr=6.1e-12
+cone            d=+1 Part::Thickness valid=True solids=1 vol=672.2447 exp=672.2447 relerr=1.7e-16
+cone            d=+1 Part::Offset    valid=True solids=1 vol=669.4173 exp=672.2447 relerr=4.2e-03
+cone            d=-1 Part::Thickness valid=True solids=1 vol=213.0561 exp=213.0561 relerr=0.0e+00
+cone            d=-1 Part::Offset    valid=True solids=1 vol=214.3121 exp=213.0561 relerr=5.9e-03
+countersink     d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+countersink     d=+1 Part::Offset    valid=True solids=1 vol=8579.3881 exp=8547.7925 relerr=3.7e-03
+countersink     d=-1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+countersink     d=-1 Part::Offset    valid=True solids=1 vol=8090.6710 exp=8053.1516 relerr=4.7e-03
+sphere          d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+sphere          d=+1 Part::Offset    feature Invalid ['Touched', 'Invalid']
+sphere          d=-1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+sphere          d=-1 Part::Offset    feature Invalid ['Touched', 'Invalid']
+hemisphere      d=+1 Part::Thickness valid=True solids=1 vol=452.3893 exp=452.3893 relerr=0.0e+00
+hemisphere      d=+1 Part::Offset    no solid band
+hemisphere      d=-1 Part::Thickness valid=True solids=1 vol=134.0413 exp=134.0413 relerr=2.1e-16
+hemisphere      d=-1 Part::Offset    no solid band
+sphere_cap      d=+1 Part::Thickness valid=True solids=1 vol=234.5723 exp=234.5723 relerr=6.1e-16
+sphere_cap      d=+1 Part::Offset    no solid band
+sphere_cap      d=-1 Part::Thickness valid=True solids=1 vol=41.8879 exp=41.8879 relerr=1.4e-15
+sphere_cap      d=-1 Part::Offset    no solid band
+torus           d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+torus           d=+1 Part::Offset    feature Invalid ['Touched', 'Invalid']
+torus           d=-1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+torus           d=-1 Part::Offset    feature Invalid ['Touched', 'Invalid']
+box_fillet      d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+box_fillet      d=+1 Part::Offset    valid=True solids=1 vol=8071.3274
+box_fillet      d=-1 Part::Thickness valid=True solids=0 vol=0.0000
+box_fillet      d=-1 Part::Offset    valid=True solids=1 vol=7882.8319
+cyl_top_fillet  d=+1 Part::Thickness feature Invalid ['Touched', 'Invalid']
+cyl_top_fillet  d=+1 Part::Offset    valid=True solids=1 vol=852.8358
+cyl_top_fillet  d=-1 Part::Thickness valid=True solids=0 vol=0.0000
+cyl_top_fillet  d=-1 Part::Offset    feature Invalid ['Touched', 'Invalid']
+SPIKE_DONE

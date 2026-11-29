@@ -2,20 +2,22 @@
 
 [![Test](https://github.com/sandbranch/FreeCAD-PushPull/workflows/Test/badge.svg)](https://github.com/sandbranch/FreeCAD-PushPull/actions/workflows/test.yml)
 
-A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Select a planar face on any solid and push or pull it to add or remove material — SketchUp's core modeling idea, brought to FreeCAD's native parametric feature tree.
+A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Select a face on any solid and push or pull it to add or remove material: SketchUp's core modeling idea, brought to FreeCAD's native parametric feature tree.
 
 **Status: early, functional prototype.** The core mechanic works and is verified end-to-end in a real FreeCAD GUI, but this hasn't been used outside of development yet. See [CLAUDE.md](CLAUDE.md) for the full technical log, decisions, and open questions.
 
 ## What it does
 
-- Select a **planar** face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) and run **Push/Pull Face**.
+- Select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) and run **Push/Pull Face**.
+- **Planar faces** are extruded or cut along their normal.
+- **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
 - Enter a distance: positive pushes (adds material), negative pulls (removes material).
-- The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket — not a separate, parallel representation. If the solid you picked wasn't already in a Body, PushPull wraps it into one automatically.
+- The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, PushPull wraps it into one automatically.
 
 ## What it deliberately doesn't do (yet)
 
-- **No drag UI.** v1 uses FreeCAD's standard select-a-face-then-run-a-command flow with a distance dialog, not SketchUp's live hover/drag. This was a deliberate v1 scope decision, not an oversight — it keeps the mechanic itself (the actual hard, novel part) solid before investing in a bigger, riskier custom-viewport-tool UI. "Push-pull" here means SketchUp's *mental model* — draw a face, push it — not a pixel-for-pixel recreation of its interaction.
-- **No curved/non-planar faces.** Pushing a cylindrical or filleted face is a genuinely different geometric operation (offset-and-rebuild, not sweep-a-profile) and is out of scope for now. Selecting one is rejected with a clear error rather than producing garbage geometry.
+- **No drag UI.** v1 uses FreeCAD's standard select-a-face-then-run-a-command flow with a distance dialog, not SketchUp's live hover/drag. This was a deliberate v1 scope decision, not an oversight: it keeps the mechanic itself (the actual hard, novel part) solid before investing in a bigger, riskier custom-viewport-tool UI. "Push-pull" here means SketchUp's *mental model* (draw a face, push it), not a pixel-for-pixel recreation of its interaction.
+- **No fillets, slot ends or free-form (B-spline) faces.** A face that meets its neighbour tangentially (a fillet, the round end of a slot) has no well-defined "move this face, keep the neighbours" result; change the radius in the feature that made it. B-spline faces are refused because none of the OCCT routes tried handled them reliably (see CLAUDE.md, Spike 6). Both are refused with a clear message rather than producing wrong geometry.
 - **Not in the FreeCAD Addon Manager yet.** See Installation below for the current manual method.
 
 ## Installation
@@ -23,23 +25,23 @@ A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Sel
 PushPull isn't listed in FreeCAD's Addon Manager yet. Until it is, install it manually:
 
 1. Clone this repository somewhere on disk.
-2. Add it to FreeCAD's Mod path — the exact mechanism depends on your FreeCAD install (native package, Flatpak, snap, AppImage all differ). The most reliable method across installs is a small startup macro that adds the cloned path to `sys.path` and imports `InitGui`, then activates the workbench. See `CLAUDE.md`'s "Workbench shell" section for a concrete example that also documents a known Flatpak-specific Mod-folder scan gap.
+2. Add it to FreeCAD's Mod path. The exact mechanism depends on your FreeCAD install (native package, Flatpak, snap, AppImage all differ). The most reliable method across installs is a small startup macro that adds the cloned path to `sys.path` and imports `InitGui`, then activates the workbench. See `CLAUDE.md`'s "Workbench shell" section for a concrete example that also documents a known Flatpak-specific Mod-folder scan gap.
 3. Restart FreeCAD (or run the macro) and select **PushPull** from the workbench dropdown.
 
 ## Usage
 
-1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything with planar faces).
-2. Select a planar face in the 3D view.
+1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything).
+2. Select a planar, cylindrical, conical, spherical or toroidal face in the 3D view.
 3. Run **Push/Pull Face** (toolbar or PushPull menu).
-4. Enter a distance and confirm. Positive extrudes outward, negative cuts inward.
+4. Enter a distance and confirm. Positive moves the face outward (adds material), negative moves it inward (removes material).
 
 ## Why this exists
 
-FreeCAD's native PartDesign workflow requires pre-declaring a sketch and plane before any geometry exists, and every edit recomputes the downstream feature tree — powerful, but slow for rough massing and exploratory shape work. PushPull is meant as a fast, low-ceremony complement to that workflow, not a replacement for it: its output is ordinary, tree-editable PartDesign geometry that the rest of FreeCAD (and anyone reviewing your model) can work with normally.
+FreeCAD's native PartDesign workflow requires pre-declaring a sketch and plane before any geometry exists, and every edit recomputes the downstream feature tree: powerful, but slow for rough massing and exploratory shape work. PushPull is meant as a fast, low-ceremony complement to that workflow, not a replacement for it: its output is ordinary, tree-editable PartDesign geometry that the rest of FreeCAD (and anyone reviewing your model) can work with normally.
 
 ## Contributing / technical details
 
-[CLAUDE.md](CLAUDE.md) is the project's working log: architecture decisions, spikes that de-risked the core OCCT mechanic before any UI was built, known dead ends (including a confirmed FreeCAD 1.1.1 crash in its topological-naming API — read this before touching face-naming/element-map code), and open questions. Read it before making non-trivial changes.
+[CLAUDE.md](CLAUDE.md) is the project's working log: architecture decisions, spikes that de-risked the core OCCT mechanic before any UI was built, known dead ends (including a confirmed FreeCAD 1.1.1 crash in its topological-naming API; read this before touching face-naming/element-map code), and open questions. Read it before making non-trivial changes.
 
 ## License
 

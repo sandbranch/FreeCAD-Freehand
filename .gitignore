@@ -3,3 +3,5 @@ __pycache__/
 .claude/settings.local.json
 *.FCStd
 *.FCBak
+spikes/*_out.txt
+spikes/gui_curved_screenshot.png

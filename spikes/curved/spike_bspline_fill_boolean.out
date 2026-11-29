@@ -1,0 +1,10 @@
+loft d=+0.3: d*A=+91.029 band=93.868 plain dV=+93.868 fuzzy dV=+93.868 overlap dV=+93.879 valid=True solids=1
+loft d=-0.3: d*A=-91.029 band=88.076 plain dV=-0.000 fuzzy dV=-0.000 overlap dV=+2.595 valid=False solids=1
+loft d=+1.0: d*A=+303.429 band=335.367 plain dV=+335.364 fuzzy dV=+335.364 overlap dV=+335.412 valid=True solids=1
+loft d=-1.0: d*A=-303.429 band=271.010 plain dV=-0.000 fuzzy dV=-0.000 overlap dV=+6.035 valid=False solids=1
+wavy d=+0.3: d*A=+68.060 band=68.908 plain dV=+68.990 fuzzy dV=+68.990 overlap dV=+69.059 valid=True solids=1
+wavy d=-0.3: d*A=-68.060 band=67.316 plain dV=-67.333 fuzzy dV=-67.333 overlap dV=-67.333 valid=True solids=1
+wavy d=+1.0: d*A=+226.868 band=235.884 plain dV=+236.173 fuzzy dV=+236.173 overlap dV=+236.241 valid=True solids=1
+wavy d=-1.0: d*A=-226.868 band=218.196 plain dV=-218.706 fuzzy dV=-218.706 overlap dV=-218.706 valid=True solids=1
+DBG_DONE
+

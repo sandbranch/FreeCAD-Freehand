@@ -9,61 +9,79 @@ jobs:
   headless-test:
     runs-on: ubuntu-latest
     env:
-      # Pin explicitly and bump deliberately - see CLAUDE.md "CI" section for
-      # why an AppImage (not apt/conda/Docker) is what this job uses.
-      FREECAD_VERSION: "1.1.1"
+      # Pin explicitly and bump deliberately (see CLAUDE.md "CI" section for
+      # why an AppImage, not apt/conda/Docker, is what this job uses).
+      # 1.1.4 matches the flatpak the curved-face work was verified on.
+      FREECAD_VERSION: "1.1.4"
     steps:
-      - uses: actions/checkout@v4
+      # v7/v6 run on Node 24; checkout@v4 ran on the deprecated Node 20.
+      - uses: actions/checkout@v7
 
-      - name: Download and extract FreeCAD AppImage
+      - name: Cache FreeCAD AppImage
+        id: appimage-cache
+        uses: actions/cache@v6
+        with:
+          path: FreeCAD.AppImage
+          key: freecad-appimage-${{ env.FREECAD_VERSION }}-x86_64-py311
+
+      - name: Download FreeCAD AppImage
+        if: steps.appimage-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sL -o FreeCAD.AppImage \
+          curl -sfL -o FreeCAD.AppImage \
             "https://github.com/FreeCAD/FreeCAD/releases/download/${FREECAD_VERSION}/FreeCAD_${FREECAD_VERSION}-Linux-x86_64-py311.AppImage"
+
+      - name: Extract FreeCAD AppImage
+        run: |
           chmod +x FreeCAD.AppImage
           # --appimage-extract avoids needing FUSE, which GitHub-hosted
           # runners don't have set up by default.
           ./FreeCAD.AppImage --appimage-extract
 
-      - name: Run headless feature tests
+      - name: Run headless tests (planar and curved)
         run: |
-          OUT=$(./squashfs-root/usr/bin/freecadcmd spikes/test_feature_headless.py 2>&1)
-          echo "$OUT"
-          # freecadcmd swallows uncaught exceptions from the script and
-          # always exits 0 (prints "Exception while processing file: ... []"
-          # instead of propagating a real exit code) - confirmed empirically,
-          # see CLAUDE.md "CI" section. The only reliable pass signal is the
-          # test script's own final success marker actually being present.
-          if ! grep -q "All assertions passed." <<< "$OUT"; then
-            echo "::error::test_feature_headless.py did not complete successfully - see output above"
-            exit 1
-          fi
+          for t in spikes/test_feature_headless.py spikes/test_curved_headless.py; do
+            OUT=$(./squashfs-root/usr/bin/freecadcmd "$t" 2>&1)
+            echo "$OUT"
+            # freecadcmd swallows uncaught exceptions from the script and
+            # always exits 0 (prints "Exception while processing file: ... []"
+            # instead of propagating a real exit code), confirmed empirically,
+            # see CLAUDE.md "CI" section. The only reliable pass signal is the
+            # test script's own final success marker actually being present.
+            if ! grep -q "All assertions passed." <<< "$OUT"; then
+              echo "::error::$t did not complete successfully, see output above"
+              exit 1
+            fi
+          done
 
-      - name: Run GUI command tests (offscreen)
+      - name: Run GUI tests (offscreen)
         env:
-          # No display on this runner, and no Xvfb/xvfb-run needed either -
+          # No display on this runner, and no Xvfb/xvfb-run needed either:
           # Qt's own "offscreen" platform plugin is enough to run the real
-          # GUI-mode freecad binary (not freecadcmd - FreeCADGui/PySide
+          # GUI-mode freecad binary (not freecadcmd; FreeCADGui/PySide
           # aren't available there) headlessly. Confirmed empirically that
           # this actually renders/runs correctly, not just that it doesn't
-          # crash - see CLAUDE.md "CI" section.
+          # crash (see CLAUDE.md "CI" section).
           QT_QPA_PLATFORM: offscreen
         run: |
-          rm -f spikes/gui_command_test_out.txt
-          ./squashfs-root/usr/bin/freecad spikes/gui_command_test.py > /tmp/gui_test_stdout.log 2>&1 || true
-          cat /tmp/gui_test_stdout.log
-          # GUI-mode freecad has the same footgun as freecadcmd: it can exit
-          # 0 even after an uncaught exception in the script (the script
-          # writes its own log file instead of using stdout, since GUI mode
-          # redirects print() to the in-app Report View - see CLAUDE.md
-          # Spike 4's GUI-scripting note). Check the script's own log, not
-          # just the process exit code.
-          if [ ! -f spikes/gui_command_test_out.txt ]; then
-            echo "::error::gui_command_test.py produced no output file - the process likely crashed before writing one"
-            exit 1
-          fi
-          cat spikes/gui_command_test_out.txt
-          if ! grep -q "All assertions passed." spikes/gui_command_test_out.txt; then
-            echo "::error::gui_command_test.py did not complete successfully - see output above"
-            exit 1
-          fi
-          rm -f spikes/gui_command_test_out.txt
+          for t in gui_command_test gui_curved_test; do
+            LOG="spikes/${t}_out.txt"
+            rm -f "$LOG"
+            ./squashfs-root/usr/bin/freecad "spikes/$t.py" > "/tmp/${t}_stdout.log" 2>&1 || true
+            cat "/tmp/${t}_stdout.log"
+            # GUI-mode freecad has the same footgun as freecadcmd: it can exit
+            # 0 even after an uncaught exception in the script (the script
+            # writes its own log file instead of using stdout, since GUI mode
+            # redirects print() to the in-app Report View; see CLAUDE.md
+            # Spike 4's GUI-scripting note). Check the script's own log, not
+            # just the process exit code.
+            if [ ! -f "$LOG" ]; then
+              echo "::error::$t.py produced no output file, the process likely crashed before writing one"
+              exit 1
+            fi
+            cat "$LOG"
+            if ! grep -q "All assertions passed." "$LOG"; then
+              echo "::error::$t.py did not complete successfully, see output above"
+              exit 1
+            fi
+            rm -f "$LOG"
+          done

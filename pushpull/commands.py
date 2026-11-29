@@ -7,6 +7,7 @@ import FreeCADGui
 import Part
 from PySide import QtGui
 
+from pushpull.curved import is_supported_curved
 from pushpull.feature import make_push_pull
 
 _ICON_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Resources", "icons")
@@ -17,7 +18,8 @@ class PushPullFaceCommand:
         return {
             "Pixmap": os.path.join(_ICON_DIR, "PushPull.svg"),
             "MenuText": "Push/Pull Face",
-            "ToolTip": "Select a planar face, then push (add material) or pull (remove material)",
+            "ToolTip": "Select a planar face, or a cylindrical, conical, spherical or "
+                       "toroidal face, then push (add material) or pull (remove material)",
         }
 
     def IsActive(self):
@@ -28,7 +30,9 @@ class PushPullFaceCommand:
         if not sub_name.startswith("Face"):
             return False
         face = sel[0].SubObjects[0]
-        return isinstance(face, Part.Face) and isinstance(face.Surface, Part.Plane)
+        if not isinstance(face, Part.Face):
+            return False
+        return isinstance(face.Surface, Part.Plane) or is_supported_curved(face)
 
     def Activated(self):
         sel = FreeCADGui.Selection.getSelectionEx()[0]

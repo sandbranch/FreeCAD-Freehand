@@ -1,0 +1,64 @@
+=== standard cases ===
+  PASS cyl_boss               d=+1.00    36.3ms  valid=True solids=1 faces=3 vol=1130.9734 exp=1130.9734 relerr=0.0e+00
+  PASS cyl_boss               d=-1.00    32.8ms  valid=True solids=1 faces=3 vol=502.6548 exp=502.6548 relerr=2.3e-16
+  PASS through_hole           d=+1.00    36.9ms  valid=True solids=1 faces=7 vol=8497.3452 exp=8497.3452 relerr=0.0e+00
+  PASS through_hole           d=-1.00    35.9ms  valid=True solids=1 faces=7 vol=7869.0266 exp=7869.0266 relerr=0.0e+00
+  PASS blind_hole             d=+1.00    36.3ms  valid=True solids=1 faces=8 vol=8698.4071 exp=8698.4071 relerr=2.1e-16
+  PASS blind_hole             d=-1.00    34.7ms  valid=True solids=1 faces=8 vol=8321.4160 exp=8321.4160 relerr=0.0e+00
+  PASS boss_on_plate          d=+1.00    34.4ms  valid=True solids=1 faces=8 vol=5630.9734 exp=5630.9734 relerr=0.0e+00
+  PASS boss_on_plate          d=-1.00    34.6ms  valid=True solids=1 faces=8 vol=5002.6548 exp=5002.6548 relerr=0.0e+00
+  PASS cone                   d=+1.00    36.8ms  valid=True solids=1 faces=3 vol=672.2447 exp=672.2447 relerr=1.7e-16
+  PASS cone                   d=-1.00    36.6ms  valid=True solids=1 faces=3 vol=213.0561 exp=213.0561 relerr=5.3e-16
+  PASS countersink            d=+1.00    40.8ms  valid=True solids=1 faces=8 vol=8547.7925 exp=8547.7925 relerr=2.1e-16
+  PASS countersink            d=-1.00    39.8ms  valid=True solids=1 faces=8 vol=8053.1516 exp=8053.1516 relerr=3.4e-16
+  PASS sphere                 d=+1.00     6.0ms  valid=True solids=1 faces=1 vol=904.7787 exp=904.7787 relerr=1.3e-16
+  PASS sphere                 d=-1.00     6.1ms  valid=True solids=1 faces=1 vol=268.0826 exp=268.0826 relerr=2.1e-16
+  PASS hemisphere             d=+1.00    19.9ms  valid=True solids=1 faces=2 vol=452.3893 exp=452.3893 relerr=1.4e-15
+  PASS hemisphere             d=-1.00    20.3ms  valid=True solids=1 faces=2 vol=134.0413 exp=134.0413 relerr=1.5e-15
+  PASS sphere_cap             d=+1.00    20.2ms  valid=True solids=1 faces=2 vol=234.5723 exp=234.5723 relerr=3.6e-16
+  PASS sphere_cap             d=-1.00    23.1ms  valid=True solids=1 faces=2 vol=41.8879 exp=41.8879 relerr=1.4e-15
+  PASS torus                  d=+1.00    11.2ms  valid=True solids=1 faces=1 vol=3158.2734 exp=3158.2734 relerr=1.4e-16
+  PASS torus                  d=-1.00    12.1ms  valid=True solids=1 faces=1 vol=789.5684 exp=789.5684 relerr=4.3e-16
+  REFUSED box_fillet             d=+1.00     5.9ms  CurvedPushPullError: The selected face meets a neighbouring face tangentially (a fillet or a slot end). Offsetting it would leave the neighbour unreachable; change the radius in the feature that made it instead.
+  REFUSED box_fillet             d=-1.00     6.1ms  CurvedPushPullError: The selected face meets a neighbouring face tangentially (a fillet or a slot end). Offsetting it would leave the neighbour unreachable; change the radius in the feature that made it instead.
+  REFUSED cyl_top_fillet         d=+1.00     4.0ms  CurvedPushPullError: The selected face meets a neighbouring face tangentially (a fillet or a slot end). Offsetting it would leave the neighbour unreachable; change the radius in the feature that made it instead.
+  REFUSED cyl_top_fillet         d=-1.00     1.0ms  CurvedPushPullError: Distance -1 would shrink the tube radius 1 to nothing
+  REFUSED bspline_loft           d=+0.30     0.0ms  CurvedPushPullError: Curved push/pull supports cylinders, cones, spheres and tori, not BSplineSurface
+  REFUSED bspline_loft           d=-0.30     0.0ms  CurvedPushPullError: Curved push/pull supports cylinders, cones, spheres and tori, not BSplineSurface
+  REFUSED bspline_wavy_wall      d=+0.30     0.0ms  CurvedPushPullError: Curved push/pull supports cylinders, cones, spheres and tori, not SurfaceOfExtrusion
+  REFUSED bspline_wavy_wall      d=-0.30     0.0ms  CurvedPushPullError: Curved push/pull supports cylinders, cones, spheres and tori, not SurfaceOfExtrusion
+
+=== larger distances ===
+  PASS through_hole           d=+4.00    32.7ms  valid=True solids=1 faces=7 vol=8968.5841 exp=8968.5841 relerr=0.0e+00
+  REFUSED through_hole           d=+5.00     0.9ms  CurvedPushPullError: Distance 5 would shrink the radius 5 to nothing
+  PASS cyl_boss               d=-4.90    31.4ms  valid=True solids=1 faces=3 vol=0.3142 exp=0.3142 relerr=1.8e-16
+  REFUSED cyl_boss               d=-5.00     0.9ms  CurvedPushPullError: Distance -5 would shrink the radius 5 to nothing
+  PASS sphere                 d=-4.50     6.5ms  valid=True solids=1 faces=1 vol=0.5236 exp=0.5236 relerr=2.1e-16
+  PASS sphere_cap             d=-2.90    20.6ms  valid=True solids=1 faces=2 vol=0.0649 exp=0.0649 relerr=1.3e-15
+  PASS torus                  d=+6.90    10.2ms  valid=True solids=1 faces=1 vol=19346.3985 exp=19346.3985 relerr=0.0e+00
+  REFUSED torus                  d=+7.00     0.7ms  CurvedPushPullError: Distance 7 would make the torus self-intersect (tube radius >= 10)
+  PASS cone                   d=-1.80    34.2ms  valid=True solids=1 faces=3 vol=106.0857 exp=106.0857 relerr=5.4e-16
+  PASS countersink            d=+2.00    40.3ms  valid=True solids=1 faces=8 vol=8662.0881 exp=8662.0881 relerr=2.1e-16
+  PASS blind_hole             d=-3.00    35.1ms  valid=True solids=1 faces=8 vol=7793.6284 exp=7793.6284 relerr=0.0e+00
+
+=== hole pulled out through the plate edge (r 5 -> 17 at 15,15 in a 30x30 plate) ===
+  REFUSED hole_breakout          d=-12.00    40.8ms  CurvedPushPullError: Push/pull produced 4 solids instead of one; try a smaller distance
+
+=== D-shaped partial cylinder (half cylinder r=5 with a flat face through the axis) ===
+  PASS D_half_cyl             d=+1.00    52.7ms  valid=True solids=1 faces=4 vol=565.4867 exp=565.4867 relerr=2.0e-16
+  PASS D_half_cyl             d=-1.00    55.1ms  valid=True solids=1 faces=4 vol=251.3274 exp=251.3274 relerr=3.4e-16
+
+=== chained: hole r5 -> pull 1 -> pull 1 -> push 0.5 (expect r 6.5) ===
+  OK   chain                  d=-1.00    36.1ms  valid=True solids=1 faces=7 vol=7869.0266 dV=-345.5752 d*A=-314.1593
+  OK   chain                  d=-1.00    35.4ms  valid=True solids=1 faces=7 vol=7460.6196 dV=-408.4070 d*A=-376.9911
+  OK   chain                  d=+0.50    37.4ms  valid=True solids=1 faces=7 vol=7672.6771 dV=+212.0575 d*A=+219.9115
+  chain final radius 6.5 vol 7672.677103858312 exp 7672.677103858312
+
+=== hole straddling a step (top neighbours at z=10 and z=7, plus the step wall) ===
+  cylindrical faces in stepped part: 1
+  REFUSED stepped_hole           d=-1.00    52.5ms  CurvedPushPullError: A neighbouring face's extension cuts through the selected face; this shape is not supported by curved push/pull
+
+=== zero distance ===
+  REFUSED zero                   d=+0.00     0.0ms  CurvedPushPullError: Push/pull distance cannot be zero
+SPIKE_DONE
+
