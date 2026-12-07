@@ -53,7 +53,7 @@ def distance_dialog(value):
 try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
-    Gui.activateWorkbench("PushPullWorkbench")
+    Gui.activateWorkbench("FreehandWorkbench")
 
     doc = App.newDocument("GuiCurvedTest")
     Gui.ActiveDocument = Gui.getDocument(doc.Name)
@@ -100,13 +100,13 @@ try:
     log("selected", hole, "surface", type(sub.Surface).__name__,
         "SubObject centre", sub.Surface.Center, "feature-shape centre",
         pocket.Shape.getElement(hole).Surface.Center)
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive():", active, "(expect True)")
     assert active is True
 
     log("\n=== Activated(): pull the hole 1.5 in the placed Body ===")
     distance_dialog(-1.5)
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
     pp = doc.getObject("PushPull")
     assert pp is not None, "command created no PushPull"
@@ -128,9 +128,9 @@ try:
     doc.recompute()
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, cyl.Name, face_name(cyl, Part.Cylinder))
-    assert Gui.isCommandActive("PushPull_PushPullFace") is True
+    assert Gui.isCommandActive("Freehand_PushPull") is True
     distance_dialog(1.0)
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
     pp2 = doc.getObject("PushPull001")
     assert pp2 is not None
@@ -150,7 +150,7 @@ try:
     doc.recompute()
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, loft.Name, face_name(loft, Part.BSplineSurface))
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive() on B-spline:", active, "(expect False)")
     assert active is False
     loft.ViewObject.Visibility = False

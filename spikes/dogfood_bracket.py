@@ -1,5 +1,5 @@
 """Real-world dogfooding pass (2026-07-13): drives the actual GUI command
-path (Gui.Selection + Gui.runCommand("PushPull_PushPullFace"), same as
+path (Gui.Selection + Gui.runCommand("Freehand_PushPull"), same as
 gui_verify_body_wrap.py's approach - no OS-level mouse/keyboard automation
 available in this environment) on a scenario the existing spikes/tests never
 covered: starting from a real Sketch-based PartDesign::Pad already sitting in
@@ -36,9 +36,9 @@ def log(*a):
 def push_pull_via_gui(doc, obj, face_name, distance):
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, obj.Name, face_name)
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (distance, True))
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
     return active
 
@@ -58,7 +58,7 @@ def face_by_normal(shape, direction, sign=1):
 try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
-    Gui.activateWorkbench("PushPullWorkbench")
+    Gui.activateWorkbench("FreehandWorkbench")
 
     doc = App.newDocument("DogfoodBracket")
     body = doc.addObject("PartDesign::Body", "Body")

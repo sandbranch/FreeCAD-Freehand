@@ -10,7 +10,7 @@ import os, sys
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.path.insert(0,os.path.dirname(os.path.dirname(HERE)))
 import Part
 from cases import bspline_loft, bspline_wavy_wall
-import pushpull.curved as C
+import freehand.curved as C
 for name, mk in (("loft", bspline_loft), ("wavy", bspline_wavy_wall)):
     for d in (0.3, -0.3, 1.0, -1.0):
         s, f = mk()

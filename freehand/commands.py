@@ -1,4 +1,4 @@
-"""GUI commands for the PushPull workbench."""
+"""GUI commands for the Freehand workbench."""
 
 import os
 
@@ -7,8 +7,8 @@ import FreeCADGui
 import Part
 from PySide import QtGui
 
-from pushpull.curved import is_supported_curved
-from pushpull.feature import make_push_pull
+from freehand.curved import is_supported_curved
+from freehand.feature import make_push_pull
 
 _ICON_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Resources", "icons")
 
@@ -56,4 +56,4 @@ class PushPullFaceCommand:
             QtGui.QMessageBox.warning(FreeCADGui.getMainWindow(), "Push/Pull failed", str(e))
 
 
-FreeCADGui.addCommand("PushPull_PushPullFace", PushPullFaceCommand())
+FreeCADGui.addCommand("Freehand_PushPull", PushPullFaceCommand())

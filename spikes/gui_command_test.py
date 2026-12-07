@@ -1,4 +1,4 @@
-"""CI-suitable regression test for pushpull/commands.py (PushPullFaceCommand) -
+"""CI-suitable regression test for freehand/commands.py (PushPullFaceCommand) -
 the actual GUI command wiring, not just the feature.py mechanic that
 test_feature_headless.py already covers headlessly. Nothing before this
 exercised IsActive()'s selection-based enable/disable logic or Activated()'s
@@ -47,7 +47,7 @@ def top_face_name(shape):
 try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
-    Gui.activateWorkbench("PushPullWorkbench")
+    Gui.activateWorkbench("FreehandWorkbench")
 
     doc = App.newDocument("CiGuiCommandTest")
     box = doc.addObject("Part::Box", "Box")
@@ -59,13 +59,13 @@ try:
 
     log("\n=== IsActive(): no selection ===")
     Gui.Selection.clearSelection()
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive():", active, "(expect False)")
     assert active is False
 
     log("\n=== IsActive(): an EDGE selected, not a face ===")
     Gui.Selection.addSelection(doc.Name, box.Name, "Edge1")
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive():", active, "(expect False)")
     assert active is False
 
@@ -73,14 +73,14 @@ try:
     Gui.Selection.clearSelection()
     face = top_face_name(box.Shape)
     Gui.Selection.addSelection(doc.Name, box.Name, face)
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive():", active, "(expect True)")
     assert active is True
 
     log("\n=== Activated(): dialog CANCELLED (ok=False) - no object should be created ===")
     before_objs = set(o.Name for o in doc.Objects)
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (5.0, False))
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     after_objs = set(o.Name for o in doc.Objects)
     log("objects before:", before_objs)
     log("objects after cancel:", after_objs, "(expect unchanged)")
@@ -88,7 +88,7 @@ try:
 
     log("\n=== Activated(): dialog CONFIRMED - real push-pull via the real command ===")
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (5.0, True))
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
     pp = doc.getObject("PushPull")
     assert pp is not None
@@ -107,12 +107,12 @@ try:
     Gui.Selection.clearSelection()
     face2 = top_face_name(pp_shape)
     Gui.Selection.addSelection(doc.Name, pp.Name, face2)
-    active = Gui.isCommandActive("PushPull_PushPullFace")
+    active = Gui.isCommandActive("Freehand_PushPull")
     log("IsActive() on the new Tip's face:", active, "(expect True)")
     assert active is True
 
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (-3.0, True))
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
     pp2 = doc.getObject("PushPull001")
     assert pp2 is not None

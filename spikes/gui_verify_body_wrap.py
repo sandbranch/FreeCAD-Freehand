@@ -12,7 +12,8 @@ import sys
 import time
 import traceback
 
-sys.path.insert(0, "/home/david/code/PushPull")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -22,7 +23,7 @@ from PySide import QtGui
 # process's stdout - write results to a file instead so they're actually
 # retrievable, and force-exit at the end instead of falling into the GUI
 # event loop (this script drives verification, not interactive use).
-out = open("/home/david/code/PushPull/spikes/gui_verify_out.txt", "w")
+out = open(os.path.join(ROOT, "spikes", "gui_verify_out.txt"), "w")
 
 
 def log(*a):
@@ -33,8 +34,8 @@ def log(*a):
 try:
     log("GuiUp:", App.GuiUp)
 
-    import InitGui  # noqa: F401 - registers PushPullWorkbench
-    Gui.activateWorkbench("PushPullWorkbench")
+    import InitGui  # noqa: F401 - registers FreehandWorkbench
+    Gui.activateWorkbench("FreehandWorkbench")
     log("Active workbench:", Gui.activeWorkbench().name())
 
     doc = App.newDocument("GuiVerify")
@@ -61,7 +62,7 @@ try:
     sel = Gui.Selection.getSelectionEx()
     log("Selected:", [(s.Object.Name, s.SubElementNames) for s in sel])
 
-    log("IsActive():", Gui.isCommandActive("PushPull_PushPullFace"))
+    log("IsActive():", Gui.isCommandActive("Freehand_PushPull"))
 
     # Activated() pops a real QInputDialog - monkeypatch it to supply a
     # distance without needing mouse/keyboard input, same trick used to
@@ -69,7 +70,7 @@ try:
     _orig_getDouble = QtGui.QInputDialog.getDouble
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (5.0, True))
     try:
-        Gui.runCommand("PushPull_PushPullFace")
+        Gui.runCommand("Freehand_PushPull")
     finally:
         QtGui.QInputDialog.getDouble = _orig_getDouble
 
@@ -94,7 +95,7 @@ try:
     Gui.SendMsgToActiveView("ViewFit")
     Gui.updateGui()
     time.sleep(1)
-    img_path = "/home/david/code/PushPull/spikes/gui_verify_screenshot.png"
+    img_path = os.path.join(ROOT, "spikes", "gui_verify_screenshot.png")
     Gui.ActiveDocument.ActiveView.saveImage(img_path, 1200, 800, "White")
     log("Saved screenshot:", img_path)
 
@@ -108,11 +109,11 @@ try:
 
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, pp.Name, f"Face{top_face_index2}")
-    log("IsActive() for second call:", Gui.isCommandActive("PushPull_PushPullFace"))
+    log("IsActive() for second call:", Gui.isCommandActive("Freehand_PushPull"))
 
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (2.0, True))
     try:
-        Gui.runCommand("PushPull_PushPullFace")
+        Gui.runCommand("Freehand_PushPull")
     finally:
         QtGui.QInputDialog.getDouble = _orig_getDouble
     doc.recompute()
@@ -128,7 +129,7 @@ try:
     Gui.SendMsgToActiveView("ViewFit")
     Gui.updateGui()
     time.sleep(1)
-    img_path2 = "/home/david/code/PushPull/spikes/gui_verify_screenshot2.png"
+    img_path2 = os.path.join(ROOT, "spikes", "gui_verify_screenshot2.png")
     Gui.ActiveDocument.ActiveView.saveImage(img_path2, 1200, 800, "White")
     log("Saved screenshot:", img_path2)
 

@@ -1,4 +1,4 @@
-"""Headless smoke test for pushpull.feature.PushPullFeature - exercises the
+"""Headless smoke test for freehand.feature.PushPullFeature - exercises the
 real PartDesign::FeaturePython object lifecycle (create, execute, recompute,
 change a property and recompute again) without needing the GUI/toolbar.
 Covers both Body-wrapping paths from CLAUDE.md Spike 4: wrapping a loose
@@ -21,7 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import FreeCAD as App
-from pushpull.feature import make_push_pull
+from freehand.feature import make_push_pull
 
 
 def top_face(shape):

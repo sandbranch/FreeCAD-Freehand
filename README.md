@@ -1,18 +1,20 @@
-# PushPull
+# Freehand
 
-[![Test](https://github.com/sandbranch/FreeCAD-PushPull/workflows/Test/badge.svg)](https://github.com/sandbranch/FreeCAD-PushPull/actions/workflows/test.yml)
+[![Test](https://github.com/sandbranch/FreeCAD-Freehand/workflows/Test/badge.svg)](https://github.com/sandbranch/FreeCAD-Freehand/actions/workflows/test.yml)
 
-A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Select a face on any solid and push or pull it to add or remove material: SketchUp's core modeling idea, brought to FreeCAD's native parametric feature tree.
+Freehand manipulation of objects for [FreeCAD](https://www.freecad.org/): shape a solid directly, the way a craftsperson works freehand, without first declaring a sketch, a plane and constraints. Every gesture writes an ordinary feature into FreeCAD's parametric tree, so the result stays native and editable like any hand-built PartDesign model.
+
+The first tool is **Push/Pull**: select a face on any solid and push or pull it to add or remove material.
 
 **Status: early, functional prototype.** The core mechanic works and is verified end-to-end in a real FreeCAD GUI, but this hasn't been used outside of development yet. See [CLAUDE.md](CLAUDE.md) for the full technical log, decisions, and open questions.
 
-## What it does
+## What it does today
 
 - Select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) and run **Push/Pull Face**.
 - **Planar faces** are extruded or cut along their normal.
 - **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
 - Enter a distance: positive pushes (adds material), negative pulls (removes material).
-- The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, PushPull wraps it into one automatically.
+- The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
 
 ## What it deliberately doesn't do (yet)
 
@@ -22,22 +24,22 @@ A push-pull face modeling workbench for [FreeCAD](https://www.freecad.org/). Sel
 
 ## Installation
 
-PushPull isn't listed in FreeCAD's Addon Manager yet. Until it is, install it manually:
+Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it manually:
 
 1. Clone this repository somewhere on disk.
 2. Add it to FreeCAD's Mod path. The exact mechanism depends on your FreeCAD install (native package, Flatpak, snap, AppImage all differ). The most reliable method across installs is a small startup macro that adds the cloned path to `sys.path` and imports `InitGui`, then activates the workbench. See `CLAUDE.md`'s "Workbench shell" section for a concrete example that also documents a known Flatpak-specific Mod-folder scan gap.
-3. Restart FreeCAD (or run the macro) and select **PushPull** from the workbench dropdown.
+3. Restart FreeCAD (or run the macro) and select **Freehand** from the workbench dropdown.
 
 ## Usage
 
 1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything).
 2. Select a planar, cylindrical, conical, spherical or toroidal face in the 3D view.
-3. Run **Push/Pull Face** (toolbar or PushPull menu).
+3. Run **Push/Pull Face** (toolbar or Freehand menu).
 4. Enter a distance and confirm. Positive moves the face outward (adds material), negative moves it inward (removes material).
 
 ## Why this exists
 
-FreeCAD's native PartDesign workflow requires pre-declaring a sketch and plane before any geometry exists, and every edit recomputes the downstream feature tree: powerful, but slow for rough massing and exploratory shape work. PushPull is meant as a fast, low-ceremony complement to that workflow, not a replacement for it: its output is ordinary, tree-editable PartDesign geometry that the rest of FreeCAD (and anyone reviewing your model) can work with normally.
+FreeCAD's native PartDesign workflow requires pre-declaring a sketch and plane before any geometry exists, and every edit recomputes the downstream feature tree: powerful, but slow for rough massing and exploratory shape work. Freehand is meant as a fast, low-ceremony complement to that workflow, not a replacement for it: its output is ordinary, tree-editable PartDesign geometry that the rest of FreeCAD (and anyone reviewing your model) can work with normally.
 
 ## Contributing / technical details
 

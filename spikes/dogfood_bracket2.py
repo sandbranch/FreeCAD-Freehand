@@ -52,7 +52,7 @@ def push_pull_via_gui(doc, obj, face_name, distance):
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, obj.Name, face_name)
     QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (distance, True))
-    Gui.runCommand("PushPull_PushPullFace")
+    Gui.runCommand("Freehand_PushPull")
     doc.recompute()
 
 
@@ -104,7 +104,7 @@ def find_face(shape, normal, x_range=None):
 try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
-    Gui.activateWorkbench("PushPullWorkbench")
+    Gui.activateWorkbench("FreehandWorkbench")
 
     doc = App.newDocument("DogfoodBracket2")
     body = doc.addObject("PartDesign::Body", "Body")

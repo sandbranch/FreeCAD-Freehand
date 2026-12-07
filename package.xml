@@ -1,18 +1,18 @@
 <?xml version='1.0' encoding='utf-8'?>
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
-  <name>PushPull</name>
-  <description>SketchUp-style push-pull face modeling for FreeCAD</description>
+  <name>Freehand</name>
+  <description>Freehand manipulation of solids in FreeCAD, starting with push/pull, writing real PartDesign features</description>
   <version>0.0.1</version>
   <date>2026-07-10</date>
   <maintainer email="david@katalystnord.com">David</maintainer>
   <license file="LICENSE">LGPL-2.1-or-later</license>
-  <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-PushPull.git</url>
+  <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-Freehand.git</url>
   <freecad-min>1.0</freecad-min>
   <content>
     <workbench>
-      <classname>PushPullWorkbench</classname>
-      <name>PushPull</name>
-      <description>Push and pull planar faces directly, writing real PartDesign-compatible features</description>
+      <classname>FreehandWorkbench</classname>
+      <name>Freehand</name>
+      <description>Freehand manipulation of solids: push/pull planar, cylindrical, conical, spherical and toroidal faces, writing real PartDesign features</description>
     </workbench>
   </content>
 </package>

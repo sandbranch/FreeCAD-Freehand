@@ -1,5 +1,5 @@
 """Spike 6b: the "analytic band trimmed by extended neighbours" approach
-(pushpull/curved.py) on the same cases as spike_curved_approaches.py, plus
+(freehand/curved.py) on the same cases as spike_curved_approaches.py, plus
 edge cases: large distances, a hole pulled through the plate edge, a D-shaped
 partial cylinder, chained ops, and the tangent fillets (expected refusals).
 
@@ -17,7 +17,7 @@ import FreeCAD as App
 import Part
 
 from cases import CASES, expected
-from pushpull.curved import curved_push_pull
+from freehand.curved import curved_push_pull
 
 V = App.Vector
 

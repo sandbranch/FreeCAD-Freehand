@@ -3,7 +3,7 @@
 Planar faces go through Part.BRepFeat.MakePrism (validated in
 spikes/spike_prism.py, spikes/spike_prism_scaling.py,
 spikes/spike_prism_failure.py; see CLAUDE.md Spikes 1-2). Cylindrical,
-conical, spherical and toroidal faces go through pushpull/curved.py, a
+conical, spherical and toroidal faces go through freehand/curved.py, a
 separate pipeline (offset the face, extend the neighbours; see CLAUDE.md
 Spikes 3 and 6). The same feature handles both and picks the path from the
 target face's surface type.
@@ -16,7 +16,7 @@ PartDesign object like Pad/Pocket - not a parallel representation.
 import FreeCAD
 import Part
 
-from pushpull.curved import curved_push_pull, is_supported_curved
+from freehand.curved import curved_push_pull, is_supported_curved
 
 
 def _body_and_base_object(base_feature):
@@ -200,7 +200,7 @@ def _check_face_supported(face):
     kind = _surface_kind(face)
     if kind != "Plane" and not is_supported_curved(face):
         raise ValueError(
-            f"PushPull supports planar, cylindrical, conical, spherical and "
+            f"Push/pull supports planar, cylindrical, conical, spherical and "
             f"toroidal faces, not {kind} (B-spline faces: see CLAUDE.md Spike 6)"
         )
 
@@ -208,7 +208,7 @@ def _check_face_supported(face):
 class PushPullFeature:
     """Proxy for a PartDesign::FeaturePython object that push-pulls one
     face of a BaseFeature shape: planar faces by a prism, curved faces by
-    offsetting them (see pushpull/curved.py)."""
+    offsetting them (see freehand/curved.py)."""
 
     def __init__(self, obj, base_feature, face, distance):
         _check_face_supported(face)

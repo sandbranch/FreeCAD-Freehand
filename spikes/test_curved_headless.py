@@ -24,7 +24,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 
-from pushpull.feature import make_push_pull
+from freehand.feature import make_push_pull
 
 V = App.Vector
 PI = math.pi
