@@ -4,7 +4,7 @@
   <description>Freehand manipulation of solids in FreeCAD, starting with push/pull, writing real PartDesign features</description>
   <version>0.0.1</version>
   <date>2026-07-10</date>
-  <maintainer email="david@katalystnord.com">David</maintainer>
+  <maintainer email="sandquist@gmail.com">David</maintainer>
   <license file="LICENSE">LGPL-2.1-or-later</license>
   <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-Freehand.git</url>
   <freecad-min>1.0</freecad-min>
