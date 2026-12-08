@@ -38,14 +38,54 @@ def type_distance(value):
     panel().distance.setProperty("rawValue", float(value))
 
 
-def type_text(text):
-    """Type text into the spin box's line edit, keystroke by keystroke, as
-    a user would (units and arithmetic are parsed by Gui::QuantitySpinBox)."""
-    from PySide import QtCore
+def _qtest():
     try:  # FreeCAD's PySide shim has no QtTest; use the real binding
         from PySide6.QtTest import QTest
     except ImportError:
         from PySide2.QtTest import QTest
+    return QTest
+
+
+def press_key(key):
+    """Press a key in the distance box (e.g. QtCore.Qt.Key_Up)."""
+    sb = panel().distance
+    sb.setFocus()
+    _qtest().keyClick(sb, key)
+    QtGui.QApplication.processEvents()
+
+
+def wheel(notches):
+    """Turn the mouse wheel over the distance box (positive is up)."""
+    from PySide import QtCore
+    sb = panel().distance
+    sb.setFocus()
+    pos = QtCore.QPointF(sb.width() / 2, sb.height() / 2)
+    ev = QtGui.QWheelEvent(pos, sb.mapToGlobal(pos), QtCore.QPoint(0, 0),
+                           QtCore.QPoint(0, 120 * notches), QtCore.Qt.NoButton,
+                           QtCore.Qt.NoModifier, QtCore.Qt.NoScrollPhase, False)
+    QtGui.QApplication.sendEvent(sb, ev)
+    QtGui.QApplication.processEvents()
+
+
+def click_up_arrow():
+    """Click the distance box's own up arrow with the mouse."""
+    from PySide import QtCore
+    sb = panel().distance
+    opt = QtGui.QStyleOptionSpinBox()
+    opt.initFrom(sb)
+    opt.subControls = QtGui.QStyle.SC_SpinBoxUp | QtGui.QStyle.SC_SpinBoxDown
+    opt.stepEnabled = sb.stepEnabled()
+    rect = sb.style().subControlRect(QtGui.QStyle.CC_SpinBox, opt,
+                                     QtGui.QStyle.SC_SpinBoxUp, sb)
+    _qtest().mouseClick(sb, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, rect.center())
+    QtGui.QApplication.processEvents()
+
+
+def type_text(text):
+    """Type text into the spin box's line edit, keystroke by keystroke, as
+    a user would (units and arithmetic are parsed by Gui::QuantitySpinBox)."""
+    from PySide import QtCore
+    QTest = _qtest()
     sb = panel().distance
     sb.setFocus()
     sb.selectAll()

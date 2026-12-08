@@ -2,7 +2,8 @@
 live preview, error display without a modal dialog, OK/Cancel through the
 real task-view buttons, one undo step per create or edit, re-editing by
 double-click, and Up to (click a vertex, edge or parallel face to make the
-face flush with it), including through a rotated Body placement.
+face flush with it), including through a rotated Body placement, and snap
+to grid (stepping lands on grid lines, typed values and picks stay exact).
 
 Run with: <freecad-gui-binary> spikes/gui_taskpanel_test.py
 Locally on the flatpak, use a fresh user profile (an add-on in the everyday
@@ -273,6 +274,85 @@ try:
     gl = [bd.getGlobalPlacement().multVec(v.Point).y for v in ppd.Shape.Vertexes]
     log("global y range of the result:", min(gl), max(gl), "(expect 0 .. 40)")
     assert close(min(gl), 0) and close(max(gl), 40)
+
+    log("\n=== Snap to grid ===")
+    from PySide import QtCore
+    from freehand import taskpanel
+    prefs = App.ParamGet(taskpanel.PREFS)
+    draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+    prefs.RemString("GridStep")
+    prefs.SetBool("SnapToGrid", False)
+    draft.SetString("gridSpacing", "2.5 mm")
+    log("default step from Draft's gridSpacing:", taskpanel.default_grid_step())
+    assert close(taskpanel.default_grid_step(), 2.5)
+
+    doc3 = App.newDocument("GridTest")
+    Gui.ActiveDocument = Gui.getDocument(doc3.Name)
+    g = doc3.addObject("Part::Box", "G")
+    g.Length = g.Width = g.Height = 10
+    doc3.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc3.Name, g.Name, top_face(g))
+    Gui.runCommand("Freehand_PushPull")
+    pp = doc3.getObject("PushPull")
+    p = pd.panel()
+    assert not p.snap.isChecked() and close(p.grid_step(), 2.5)
+
+    pd.type_distance(7.3)
+    pd.press_key(QtCore.Qt.Key_Up)
+    log("snap off, Up from 7.3:", pp.Distance.Value, "(expect 8.3)")
+    assert close(pp.Distance.Value, 8.3)
+
+    p.snap.setChecked(True)
+    p.grid.setProperty("rawValue", 5.0)
+    pd.type_distance(7.3)
+    log("snap on, typed 7.3 stays:", pp.Distance.Value)
+    assert close(pp.Distance.Value, 7.3)
+    pd.press_key(QtCore.Qt.Key_Up)
+    log("Up from 7.3 on a 5 mm grid:", pp.Distance.Value, "(expect 10)")
+    assert close(pp.Distance.Value, 10) and close(vol(pp), 2000)
+    pd.press_key(QtCore.Qt.Key_Down)
+    log("Down:", pp.Distance.Value, "(expect 5)")
+    assert close(pp.Distance.Value, 5)
+    pd.type_distance(7.3)
+    pd.press_key(QtCore.Qt.Key_Down)
+    log("Down from 7.3:", pp.Distance.Value, "(expect 5)")
+    assert close(pp.Distance.Value, 5)
+    pd.press_key(QtCore.Qt.Key_PageUp)
+    log("Page Up from 5:", pp.Distance.Value, "(expect 55, ten grid lines)")
+    assert close(pp.Distance.Value, 55)
+    pd.type_distance(7.3)
+    pd.wheel(1)
+    log("wheel up from 7.3:", pp.Distance.Value, "(expect 10)")
+    assert close(pp.Distance.Value, 10)
+    pd.wheel(-1)
+    log("wheel down:", pp.Distance.Value, "(expect 5)")
+    assert close(pp.Distance.Value, 5)
+    pd.type_distance(-2.2)
+    pd.click_up_arrow()
+    log("up arrow clicked from -2.2:", pp.Distance.Value, "(expect 0, then an error)")
+    assert close(pp.Distance.Value, 0) and pd.panel().error_text()
+    pd.click_up_arrow()
+    log("up arrow again:", pp.Distance.Value, "(expect 5)")
+    assert close(pp.Distance.Value, 5)
+    pd.type_text("12.3 mm")
+    log("typed 12.3 stays:", pp.Distance.Value)
+    assert close(pp.Distance.Value, 12.3)
+
+    log("saved prefs:", prefs.GetBool("SnapToGrid", False), prefs.GetString("GridStep", ""))
+    assert prefs.GetBool("SnapToGrid", False) is True and prefs.GetString("GridStep", "") == "5 mm"
+    pd.press_ok()
+    assert close(vol(pp), 2230)
+
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc3.Name, pp.getParentGeoFeatureGroup().Name,
+                               pp.Name + "." + top_face(pp))
+    Gui.runCommand("Freehand_PushPull")
+    p = pd.panel()
+    log("a new panel remembers: snap", p.snap.isChecked(), "step", p.grid_step())
+    assert p.snap.isChecked() and close(p.grid_step(), 5)
+    pd.press_cancel()
+    prefs.SetBool("SnapToGrid", False)
 
     log("\nAll assertions passed.")
 except Exception:

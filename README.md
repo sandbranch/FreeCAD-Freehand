@@ -15,6 +15,7 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 - **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
 - Enter a distance in the Push/Pull task panel: positive pushes (adds material), negative pulls (removes material). The model updates live as you type or scroll the value; OK keeps it, Cancel leaves the model as it was. If a distance can't give a valid solid, the panel says why and OK waits until you fix it.
 - **Up to:** with the panel open, click a vertex, an edge or a parallel face anywhere in the model and the distance is set so the face ends up flush with it (flat faces for now).
+- **Snap to grid:** tick it in the panel and the scroll wheel, arrow keys and spin arrows step the distance from grid line to grid line (7.3 steps up to 10 on a 5 mm grid). Typed values and Up to picks stay exact. The grid step starts from Draft's grid spacing and is remembered.
 - Each push/pull is one undo step, and double-clicking it in the tree reopens the panel to change the distance, like a Pad or Pocket.
 - The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
 
