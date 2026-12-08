@@ -13,12 +13,13 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 - Select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) and run **Push/Pull Face**.
 - **Planar faces** are extruded or cut along their normal.
 - **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
-- Enter a distance: positive pushes (adds material), negative pulls (removes material).
+- Enter a distance in the Push/Pull task panel: positive pushes (adds material), negative pulls (removes material). The model updates live as you type or scroll the value; OK keeps it, Cancel leaves the model as it was. If a distance can't give a valid solid, the panel says why and OK waits until you fix it.
+- Each push/pull is one undo step, and double-clicking it in the tree reopens the panel to change the distance, like a Pad or Pocket.
 - The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
 
 ## What it deliberately doesn't do (yet)
 
-- **No drag UI.** v1 uses FreeCAD's standard select-a-face-then-run-a-command flow with a distance dialog, not SketchUp's live hover/drag. This was a deliberate v1 scope decision, not an oversight: it keeps the mechanic itself (the actual hard, novel part) solid before investing in a bigger, riskier custom-viewport-tool UI. "Push-pull" here means SketchUp's *mental model* (draw a face, push it), not a pixel-for-pixel recreation of its interaction.
+- **No drag UI.** v1 uses FreeCAD's standard select-a-face-then-run-a-command flow with a task panel, not SketchUp's live hover/drag. This was a deliberate v1 scope decision, not an oversight: it keeps the mechanic itself (the actual hard, novel part) solid before investing in a bigger, riskier custom-viewport-tool UI. "Push-pull" here means SketchUp's *mental model* (draw a face, push it), not a pixel-for-pixel recreation of its interaction.
 - **No fillets, slot ends or free-form (B-spline) faces.** A face that meets its neighbour tangentially (a fillet, the round end of a slot) has no well-defined "move this face, keep the neighbours" result; change the radius in the feature that made it. B-spline faces are refused because none of the OCCT routes tried handled them reliably (see CLAUDE.md, Spike 6). Both are refused with a clear message rather than producing wrong geometry.
 - **Not in the FreeCAD Addon Manager yet.** See Installation below for the current manual method.
 
@@ -35,7 +36,8 @@ Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it ma
 1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything).
 2. Select a planar, cylindrical, conical, spherical or toroidal face in the 3D view.
 3. Run **Push/Pull Face** (toolbar or Freehand menu).
-4. Enter a distance and confirm. Positive moves the face outward (adds material), negative moves it inward (removes material).
+4. In the task panel, enter a distance (units and arithmetic such as `0.25 in` or `2*3 mm` work). The model previews live. Positive moves the face outward (adds material), negative moves it inward (removes material).
+5. Press OK to keep it or Cancel to discard it. Double-click the feature in the tree later to change the distance.
 
 ## Why this exists
 

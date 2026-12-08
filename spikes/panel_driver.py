@@ -1,0 +1,88 @@
+"""Drive the real Push/Pull task panel from a GUI test script.
+
+Sets the distance through the panel's own spin box (so the live-preview
+signal path runs) and presses OK or Cancel through the task view's real
+button box, not by calling accept()/reject() directly.
+"""
+import FreeCADGui as Gui
+from PySide import QtGui
+
+from freehand.taskpanel import active_panel
+
+# Under QT_QPA_PLATFORM=offscreen, FreeCAD 1.1.4 can deadlock in a GUI test
+# (measured with gdb, about 1 run in 10, more under load): a recompute
+# error (e.g. the panel previewing an invalid distance) queues a pop-up
+# notification; NotificationArea::showInNotificationArea() shows it while
+# holding its mutex; QWidget::raise() makes the offscreen plugin emit the
+# uncategorized Qt warning "This plugin does not support raise()"; FreeCAD's
+# Qt message handler sends that to the console, whose NotificationArea
+# observer calls pushNotification(), which waits on the same mutex.
+# Turning the pop-ups off via the NonIntrusiveNotificationsEnabled
+# preference at runtime did not help (measured), so filter the warning out
+# before it reaches FreeCAD's handler. Only uncategorized ("default")
+# warnings are dropped. See CLAUDE.md "Task panel".
+from PySide import QtCore as _QtCore  # noqa: E402
+
+_QtCore.QLoggingCategory.setFilterRules("default.warning=false")
+
+
+
+def panel():
+    p = active_panel()
+    assert p is not None, "no Push/Pull task panel is open"
+    return p
+
+
+def type_distance(value):
+    """Set the distance in the panel's spin box, as typing would."""
+    panel().distance.setProperty("rawValue", float(value))
+
+
+def type_text(text):
+    """Type text into the spin box's line edit, keystroke by keystroke, as
+    a user would (units and arithmetic are parsed by Gui::QuantitySpinBox)."""
+    from PySide import QtCore
+    try:  # FreeCAD's PySide shim has no QtTest; use the real binding
+        from PySide6.QtTest import QTest
+    except ImportError:
+        from PySide2.QtTest import QTest
+    sb = panel().distance
+    sb.setFocus()
+    sb.selectAll()
+    QTest.keyClick(sb, QtCore.Qt.Key_Delete)
+    QTest.keyClicks(sb, text)
+    QtGui.QApplication.processEvents()
+
+
+def _button(which):
+    # The task view's own OK/Cancel live in a Gui::TaskView::TaskEditControl.
+    # Not filtered on visibility: a GUI-mode script runs before the main
+    # window is first shown, so nothing counts as visible yet.
+    for box in Gui.getMainWindow().findChildren(QtGui.QDialogButtonBox):
+        if box.parent().metaObject().className() != "Gui::TaskView::TaskEditControl":
+            continue
+        b = box.button(which)
+        if b is not None and b.isEnabled():
+            return b
+    raise AssertionError(f"no visible task dialog button {which}")
+
+
+def press_ok():
+    _button(QtGui.QDialogButtonBox.Ok).click()
+    QtGui.QApplication.processEvents()
+
+
+def press_cancel():
+    _button(QtGui.QDialogButtonBox.Cancel).click()
+    QtGui.QApplication.processEvents()
+
+
+def push_pull(doc_name, obj_name, sub, value):
+    """Select a face, run the command, enter a distance, press OK."""
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc_name, obj_name, sub)
+    Gui.runCommand("Freehand_PushPull")
+    type_distance(value)
+    press_ok()
+    assert active_panel() is None, "OK did not close the panel: " + repr(
+        Gui.Control.activeDialog())

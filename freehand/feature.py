@@ -145,7 +145,8 @@ def _prism_push_pull(base_shape, face, distance):
     # (see CLAUDE.md Spike 2).
     if not result.Faces:
         raise ValueError(
-            "Push/pull distance produced an empty result - try a smaller distance"
+            "This distance leaves no solid (a pull deeper than the part, or "
+            "into an opposite face); try a smaller distance"
         )
 
     # BRepFeat_MakePrism doesn't merge the extended face back into the
@@ -258,6 +259,34 @@ class ViewProviderPushPullFeature:
 
     def attach(self, vobj):
         self.Object = vobj.Object
+
+    # Editing: the Push/Pull task panel (freehand/taskpanel.py). Set
+    # is_new before setEdit when the feature was just created, so Cancel
+    # removes it instead of only restoring a distance.
+    is_new = False
+
+    def setEdit(self, vobj, mode=0):
+        if mode != 0:
+            return None  # let FreeCAD handle other modes (e.g. Transform)
+        import FreeCADGui
+        from freehand.taskpanel import PushPullTaskPanel
+        is_new, self.is_new = self.is_new, False
+        FreeCADGui.Control.showDialog(PushPullTaskPanel(vobj.Object, is_new))
+        return True
+
+    def unsetEdit(self, vobj, mode=0):
+        if mode != 0:
+            return None
+        import FreeCADGui
+        FreeCADGui.Control.closeDialog()
+        return True
+
+    def doubleClicked(self, vobj):
+        import FreeCADGui
+        if FreeCADGui.Control.activeDialog():
+            return False
+        FreeCADGui.ActiveDocument.setEdit(vobj.Object, 0)
+        return True
 
     def getIcon(self):
         import os

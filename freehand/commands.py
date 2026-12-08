@@ -5,10 +5,12 @@ import os
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtGui
 
 from freehand.curved import is_supported_curved
 from freehand.feature import make_push_pull
+
+# Distance the task panel opens with for a new Push/Pull, in mm.
+DEFAULT_DISTANCE = 5.0
 
 _ICON_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Resources", "icons")
 
@@ -23,6 +25,10 @@ class PushPullFaceCommand:
         }
 
     def IsActive(self):
+        # One task dialog at a time: not while a Push/Pull (or any other
+        # task panel) is open.
+        if FreeCADGui.Control.activeDialog():
+            return False
         sel = FreeCADGui.Selection.getSelectionEx()
         if len(sel) != 1 or len(sel[0].SubElementNames) != 1:
             return False
@@ -38,22 +44,22 @@ class PushPullFaceCommand:
         sel = FreeCADGui.Selection.getSelectionEx()[0]
         base_feature = sel.Object
         face = sel.SubObjects[0]
-
-        distance, ok = QtGui.QInputDialog.getDouble(
-            FreeCADGui.getMainWindow(),
-            "Push/Pull Face",
-            "Distance (positive pushes, negative pulls):",
-            5.0, -100000.0, 100000.0, 2,
-        )
-        if not ok or distance == 0:
-            return
-
         doc = base_feature.Document
+
+        # One undo step for the whole create session, including wrapping a
+        # loose solid into a new Body. The task panel commits it on OK and
+        # aborts it on Cancel (freehand/taskpanel.py).
+        doc.openTransaction("Push/Pull")
         try:
-            make_push_pull(doc, base_feature, face, distance)
+            obj = make_push_pull(doc, base_feature, face, DEFAULT_DISTANCE)
             doc.recompute()
         except ValueError as e:
-            QtGui.QMessageBox.warning(FreeCADGui.getMainWindow(), "Push/Pull failed", str(e))
+            doc.abortTransaction()
+            FreeCAD.Console.PrintError(f"Push/Pull: {e}\n")
+            return
+        FreeCADGui.Selection.clearSelection()
+        obj.ViewObject.Proxy.is_new = True
+        FreeCADGui.ActiveDocument.setEdit(obj, 0)
 
 
 FreeCADGui.addCommand("Freehand_PushPull", PushPullFaceCommand())

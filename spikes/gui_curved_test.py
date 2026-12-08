@@ -22,12 +22,12 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 import Sketcher
-from PySide import QtGui
 
 V = App.Vector
 PI = math.pi
@@ -46,14 +46,19 @@ def face_name(obj, cls):
     return None
 
 
-def distance_dialog(value):
-    QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (value, True))
+def run_command_with_distance(value):
+    """Run the command, type the distance into its task panel, press OK."""
+    Gui.runCommand("Freehand_PushPull")
+    pd.type_distance(value)
+    pd.press_ok()
+    assert pd.active_panel() is None, "OK did not close the task panel"
 
 
 try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
     Gui.activateWorkbench("FreehandWorkbench")
+    import panel_driver as pd
 
     doc = App.newDocument("GuiCurvedTest")
     Gui.ActiveDocument = Gui.getDocument(doc.Name)
@@ -105,8 +110,7 @@ try:
     assert active is True
 
     log("\n=== Activated(): pull the hole 1.5 in the placed Body ===")
-    distance_dialog(-1.5)
-    Gui.runCommand("Freehand_PushPull")
+    run_command_with_distance(-1.5)
     doc.recompute()
     pp = doc.getObject("PushPull")
     assert pp is not None, "command created no PushPull"
@@ -129,8 +133,7 @@ try:
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, cyl.Name, face_name(cyl, Part.Cylinder))
     assert Gui.isCommandActive("Freehand_PushPull") is True
-    distance_dialog(1.0)
-    Gui.runCommand("Freehand_PushPull")
+    run_command_with_distance(1.0)
     doc.recompute()
     pp2 = doc.getObject("PushPull001")
     assert pp2 is not None

@@ -63,7 +63,7 @@ jobs:
           # crash (see CLAUDE.md "CI" section).
           QT_QPA_PLATFORM: offscreen
         run: |
-          for t in gui_command_test gui_curved_test; do
+          for t in gui_command_test gui_curved_test gui_taskpanel_test; do
             LOG="spikes/${t}_out.txt"
             rm -f "$LOG"
             ./squashfs-root/usr/bin/freecad "spikes/$t.py" > "/tmp/${t}_stdout.log" 2>&1 || true

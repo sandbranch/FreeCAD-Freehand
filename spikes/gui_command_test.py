@@ -1,15 +1,9 @@
-"""CI-suitable regression test for freehand/commands.py (PushPullFaceCommand) -
+"""CI-suitable regression test for freehand/commands.py (PushPullFaceCommand),
 the actual GUI command wiring, not just the feature.py mechanic that
-test_feature_headless.py already covers headlessly. Nothing before this
-exercised IsActive()'s selection-based enable/disable logic or Activated()'s
-dialog-cancel early-return path in an assertable, repeatable way - both were
-only ever checked manually via the gui_verify_*/dogfood_* scripts, by eye.
-
-Deliberately does NOT exercise the over-deep-pull error path (the
-QtGui.QMessageBox.warning(...) in Activated()'s except ValueError branch) -
-that's a real modal dialog that would hang forever with no user to click it
-under a virtual/offscreen display with no window manager. Worth testing
-separately (e.g. by monkeypatching QMessageBox too) but out of scope here.
+test_feature_headless.py covers headlessly: IsActive()'s selection-based
+enable/disable logic, and Activated() opening the task panel, cancelled and
+confirmed through the panel's real buttons. The panel itself (live preview,
+errors, undo, re-editing) is covered in depth by gui_taskpanel_test.py.
 
 Needs a real GUI-mode FreeCAD process (not freecadcmd - FreeCADGui/PySide
 aren't available there), run under a real or virtual (Xvfb) X display.
@@ -23,10 +17,10 @@ import sys
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtGui
 
 SCRATCH = os.path.dirname(os.path.abspath(__file__))
 out = open(os.path.join(SCRATCH, "gui_command_test_out.txt"), "w")
@@ -48,6 +42,7 @@ try:
     log("GuiUp:", App.GuiUp)
     import InitGui  # noqa: F401
     Gui.activateWorkbench("FreehandWorkbench")
+    import panel_driver as pd
 
     doc = App.newDocument("CiGuiCommandTest")
     box = doc.addObject("Part::Box", "Box")
@@ -77,18 +72,23 @@ try:
     log("IsActive():", active, "(expect True)")
     assert active is True
 
-    log("\n=== Activated(): dialog CANCELLED (ok=False) - no object should be created ===")
+    log("\n=== Activated(): task panel CANCELLED: no object should be left ===")
     before_objs = set(o.Name for o in doc.Objects)
-    QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (5.0, False))
     Gui.runCommand("Freehand_PushPull")
+    assert pd.active_panel() is not None, "the command should open the task panel"
+    pd.press_cancel()
     after_objs = set(o.Name for o in doc.Objects)
     log("objects before:", before_objs)
     log("objects after cancel:", after_objs, "(expect unchanged)")
     assert after_objs == before_objs
 
-    log("\n=== Activated(): dialog CONFIRMED - real push-pull via the real command ===")
-    QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (5.0, True))
+    log("\n=== Activated(): task panel CONFIRMED: real push-pull via the real command ===")
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, box.Name, face)
     Gui.runCommand("Freehand_PushPull")
+    pd.type_distance(5.0)
+    pd.press_ok()
+    assert pd.active_panel() is None
     doc.recompute()
     pp = doc.getObject("PushPull")
     assert pp is not None
@@ -111,8 +111,10 @@ try:
     log("IsActive() on the new Tip's face:", active, "(expect True)")
     assert active is True
 
-    QtGui.QInputDialog.getDouble = staticmethod(lambda *a, **k: (-3.0, True))
     Gui.runCommand("Freehand_PushPull")
+    pd.type_distance(-3.0)
+    pd.press_ok()
+    assert pd.active_panel() is None
     doc.recompute()
     pp2 = doc.getObject("PushPull001")
     assert pp2 is not None
