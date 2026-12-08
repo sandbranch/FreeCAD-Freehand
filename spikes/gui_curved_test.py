@@ -3,6 +3,9 @@
 B-spline face, Activated() widens a Pocket-made hole in a PartDesign Body
 that has a non-identity Placement (selected faces must be read in the right
 frame), and pushes a loose placed cylinder (auto-wrap into a new Body).
+Also Up to on round faces through the task panel: picking a vertex, a
+coaxial circle or a coaxial cylinder face sets the new radius of a boss,
+a hole, a cone, a sphere and a torus; a flat face is refused.
 Saves a screenshot to spikes/gui_curved_screenshot.png except on the
 offscreen platform (no GL there in the AppImage; see the comment at the end).
 
@@ -174,6 +177,122 @@ try:
         png = os.path.join(HERE, "gui_curved_screenshot.png")
         view.saveImage(png, 1400, 1000, "White")
         log("screenshot:", png)
+
+    log("\n=== Up to on round faces: pick a point or anything coaxial ===")
+    from freehand.taskpanel import active_panel
+    doc2 = App.newDocument("UpToCurved")
+    Gui.ActiveDocument = Gui.getDocument(doc2.Name)
+
+    def marker(name, p):
+        m = doc2.addObject("Part::Vertex", name)
+        m.X, m.Y, m.Z = p.x, p.y, p.z
+        return m
+
+    def start(obj, cls):
+        doc2.recompute()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc2.Name, obj.Name, face_name(obj, cls))
+        Gui.runCommand("Freehand_PushPull")
+        assert active_panel() is not None
+        return doc2.ActiveObject if doc2.ActiveObject.Name.startswith("PushPull") else None
+
+    def on_surface(pp, cls, p):
+        """Distance from global point p to the nearest face of type cls of
+        pp's result (0 when the moved face passes through p)."""
+        pl = pp.getParentGeoFeatureGroup().getGlobalPlacement()
+        q = Part.Vertex(pl.inverse().multVec(p))
+        shape = pp.Shape
+        return min(f.distToShape(q)[0] for f in shape.Faces if isinstance(f.Surface, cls))
+
+    # Boss: a loose cylinder, placed and tilted 30 degrees about X; marker 7
+    # from the axis, so the radius goes 4 -> 7 (push +3).
+    boss = doc2.addObject("Part::Cylinder", "Boss")
+    boss.Radius, boss.Height = 4, 10
+    boss.Placement = App.Placement(V(5, 5, 0), App.Rotation(V(1, 0, 0), 30))
+    doc2.recompute()
+    ax = boss.Placement.Rotation.multVec(V(0, 0, 1))
+    side = boss.Placement.Rotation.multVec(V(1, 0, 0))
+    pt = boss.Placement.Base + ax * 5 + side * 7
+    marker("BossMark", pt)
+    pp = start(boss, Part.Cylinder)
+    pd.pick(doc2.Name, "BossMark", "Vertex1")
+    log("boss r4, picked a point 7 from the axis: Distance", pp.Distance.Value,
+        "info:", pd.panel().pick_info.text())
+    assert abs(pp.Distance.Value - 3) < 1e-6
+    pd.press_ok()
+    s_ = pp.Shape
+    assert abs(s_.Volume - PI * 49 * 10) < 1e-6, s_.Volume
+    assert on_surface(pp, Part.Cylinder, pt) < 1e-6
+
+    # Hole: a 30x30x8 plate minus an r4 cylinder at (15,15); widen it to a
+    # coaxial r6 circle (pull -2), then to a coaxial r5 cylinder face (-1).
+    blank = doc2.addObject("Part::Box", "Blank")
+    blank.Length = blank.Width = 30
+    blank.Height = 8
+    tool = doc2.addObject("Part::Cylinder", "Tool")
+    tool.Radius, tool.Height = 4, 8
+    tool.Placement.Base = V(15, 15, 0)
+    plate = doc2.addObject("Part::Cut", "Plate")
+    plate.Base, plate.Tool = blank, tool
+    ring = doc2.addObject("Part::Circle", "Ring")
+    ring.Radius = 6
+    ring.Placement.Base = V(15, 15, 20)
+    sleeve = doc2.addObject("Part::Cylinder", "Sleeve")
+    sleeve.Radius, sleeve.Height = 5, 4
+    sleeve.Placement.Base = V(15, 15, 30)
+    pp = start(plate, Part.Cylinder)
+    pd.pick(doc2.Name, "Ring", "Edge1")
+    log("hole r4, picked a coaxial r6 circle: Distance", pp.Distance.Value)
+    assert abs(pp.Distance.Value + 2) < 1e-6
+    assert abs(pp.Shape.Volume - (30 * 30 * 8 - PI * 36 * 8)) < 1e-6
+    pd.pick(doc2.Name, "Sleeve", face_name(sleeve, Part.Cylinder))
+    log("picked a coaxial r5 cylinder face: Distance", pp.Distance.Value)
+    assert abs(pp.Distance.Value + 1) < 1e-6
+    pd.pick(doc2.Name, "Sleeve", face_name(sleeve, Part.Plane))
+    info = pd.panel().pick_info.text()
+    log("picked a flat face:", repr(info), "Distance", pp.Distance.Value)
+    assert "not coaxial" in info and abs(pp.Distance.Value + 1) < 1e-6
+    pd.press_ok()
+    assert abs(pp.Shape.Volume - (30 * 30 * 8 - PI * 25 * 8)) < 1e-6
+
+    # Cone r 5 -> 2 over 6: a point at radius 6, height 3 (outside it).
+    cone = doc2.addObject("Part::Cone", "Cone")
+    cone.Radius1, cone.Radius2, cone.Height = 5, 2, 6
+    cone.Placement.Base = V(-30, 0, 0)
+    pt = V(-30 + 6, 0, 3)
+    marker("ConeMark", pt)
+    pp = start(cone, Part.Cone)
+    pd.pick(doc2.Name, "ConeMark", "Vertex1")
+    alpha = math.atan2(3, 6)
+    exp = (6 - 3.5) * math.cos(alpha)  # normal distance from the r=3.5 point
+    log("cone, picked a point: Distance", pp.Distance.Value, "expect", exp)
+    assert abs(pp.Distance.Value - exp) < 1e-6
+    pd.press_ok()
+    assert on_surface(pp, Part.Cone, pt) < 1e-6
+
+    # Sphere r5, point 8 from the centre: push +3.
+    sph = doc2.addObject("Part::Sphere", "Ball")
+    sph.Radius = 5
+    sph.Placement.Base = V(0, -40, 0)
+    marker("BallMark", V(0, -40, 0) + V(1, 2, 2).normalize() * 8)
+    pp = start(sph, Part.Sphere)
+    pd.pick(doc2.Name, "BallMark", "Vertex1")
+    log("sphere r5, picked a point 8 out: Distance", pp.Distance.Value)
+    assert abs(pp.Distance.Value - 3) < 1e-6
+    pd.press_ok()
+    assert abs(pp.Shape.Volume - 4 / 3 * PI * 512) < 1e-6
+
+    # Torus R10 r2, point 3 from the tube centre: tube radius 2 -> 3.
+    tor = doc2.addObject("Part::Torus", "Ring2")
+    tor.Radius1, tor.Radius2 = 10, 2
+    tor.Placement.Base = V(0, 40, 0)
+    marker("TorMark", V(10, 40, 3))
+    pp = start(tor, Part.Toroid)
+    pd.pick(doc2.Name, "TorMark", "Vertex1")
+    log("torus tube r2, picked a point 3 from the tube centre: Distance", pp.Distance.Value)
+    assert abs(pp.Distance.Value - 1) < 1e-6
+    pd.press_ok()
+    assert abs(pp.Shape.Volume - 2 * PI ** 2 * 10 * 9) < 1e-6
 
     log("\nAll assertions passed.")
 except Exception:

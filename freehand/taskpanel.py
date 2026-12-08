@@ -17,14 +17,14 @@ Errors (zero distance, an over-deep pull, a refused curved offset) are
 shown in the panel and OK is refused while the feature is invalid. No
 modal message box: it would hang a test run with no one to click it.
 
-Up to: while the panel is open, clicking a vertex, an edge or a parallel
-flat face anywhere in the document sets the distance that makes the
-target face flush with it (SketchUp's inference idea without a drag UI).
-Flat target faces only for now. Everything is compared in global
-coordinates: the pick comes from getSelectionEx(resolve=0), whose
-SubObjects carry every parent placement, and the target face is taken
-from the BaseFeature shape (Body-local) and moved by the Body's global
-placement.
+Up to: while the panel is open, clicking a vertex, an edge or a face
+anywhere in the document sets the distance that makes the target face pass
+through it (SketchUp's inference idea without a drag UI). Flat targets take
+a vertex or anything parallel; round targets (cylinder, cone, sphere,
+torus) take a vertex or anything coaxial, which sets the new radius. The
+pick comes from getSelectionEx(resolve=0), whose SubObjects carry every
+parent placement (global coordinates); its points are moved into the
+Body's frame, where the target face and its distance function live.
 
 Snap to grid: when on, stepping the distance (scroll wheel, arrow keys,
 Page Up/Down, the spin box arrows) lands on multiples of the grid step,
@@ -42,7 +42,8 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtGui
 
-from freehand.feature import target_face
+from freehand.curved import _domain_samples, distance_to_point_function
+from freehand.feature import _base_and_target
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Freehand"
 _DRAFT_PREFS = "User parameter:BaseApp/Preferences/Mod/Draft"
@@ -83,10 +84,8 @@ def snap_step(old, new, grid):
     return round(base + steps * grid, 9)
 
 
-# A face counts as parallel when its normal is within this of the target's.
-_PARALLEL_TOL = 1e-6
-# An edge counts as parallel to the target plane when all its points lie
-# within this distance (mm) of one plane parallel to it.
+# A picked edge or face gives one distance when all its sample points agree
+# to within this (mm).
 _FLAT_TOL = 1e-6
 
 # The panel currently open, if any. Lets tests drive the real panel.
@@ -155,8 +154,8 @@ class PushPullTaskPanel:
         self._apply_step()
 
         up_to = QtGui.QLabel(
-            "Up to: click a vertex, an edge or a parallel face in the 3D view "
-            "to make the face flush with it.")
+            "Up to: click a vertex, edge or face in the 3D view to move the face "
+            "through it (flat faces: anything parallel; round faces: anything coaxial).")
         up_to.setWordWrap(True)
         layout.addRow(up_to)
         self.pick_info = QtGui.QLabel()
@@ -224,48 +223,60 @@ class PushPullTaskPanel:
 
     # Up to: pick a vertex, edge or face ---------------------------------
 
-    def _target_plane(self):
-        """(point, unit normal) of the target face's original plane, in
-        global coordinates, or None for a curved target."""
+    def _distance_function(self):
+        """(f, kind): f maps a point in global coordinates to the distance
+        that puts the target face through it; kind is the target surface
+        type. None if the target face can no longer be found."""
         obj = self.obj
-        if (getattr(obj, "TargetSurface", "") or "Plane") != "Plane":
-            return None
-        face = target_face(obj)
+        base_shape, face = _base_and_target(obj)
         if face is None:
             return None
-        point = face.Vertexes[0].Point
-        normal = face.normalAt(0, 0)
+        kind = getattr(obj, "TargetSurface", "") or "Plane"
+        if kind == "Plane":
+            p0 = face.Vertexes[0].Point
+            n = face.normalAt(0, 0)
+            n.normalize()
+            local = lambda q: (q - p0).dot(n)  # noqa: E731
+        else:
+            local = distance_to_point_function(base_shape, face)
         body = obj.getParentGeoFeatureGroup()
-        if body is not None:
-            pl = body.getGlobalPlacement()
-            point = pl.multVec(point)
-            normal = pl.Rotation.multVec(normal)
-        normal.normalize()
-        return point, normal
+        to_local = body.getGlobalPlacement().inverse() if body is not None \
+            else FreeCAD.Placement()
+        return (lambda q: local(to_local.multVec(q))), kind
 
     def distance_to(self, shape):
-        """Distance that makes the target face flush with shape (a Vertex,
-        Edge or Face in global coordinates). Returns (distance, None), or
-        (None, reason) when shape gives no single flush distance."""
-        plane = self._target_plane()
-        if plane is None:
-            return None, "Up to works on flat faces for now."
-        p, n = plane
+        """Distance that makes the target face pass through shape (a Vertex,
+        Edge or Face in global coordinates): every point of shape must be
+        at the same distance, so a flat target takes a vertex or anything
+        parallel, a round target a vertex or anything coaxial. Returns
+        (distance, None), or (None, reason)."""
+        found = self._distance_function()
+        if found is None:
+            return None, "The face being moved can no longer be found."
+        f, kind = found
         if isinstance(shape, Part.Vertex):
-            return (shape.Point - p).dot(n), None
+            return f(shape.Point), None
         if isinstance(shape, Part.Edge):
-            heights = [(v - p).dot(n) for v in shape.discretize(16)]
-            if max(heights) - min(heights) > _FLAT_TOL:
-                return None, ("That edge is not parallel to the face being moved. Pick a "
-                              "vertex, a parallel edge or a parallel face.")
-            return heights[0], None
-        if isinstance(shape, Part.Face):
-            if not isinstance(shape.Surface, Part.Plane) or \
-                    abs(abs(shape.normalAt(0, 0).dot(n)) - 1) > _PARALLEL_TOL:
-                return None, ("That face is not parallel to the face being moved. Pick a "
-                              "vertex, a parallel edge or a parallel face.")
-            return (shape.Vertexes[0].Point - p).dot(n), None
-        return None, "Pick a vertex, an edge or a face."
+            what = "edge"
+            points = shape.discretize(16)
+        elif isinstance(shape, Part.Face):
+            what = "face"
+            # Tessellation alone is not enough: a flat disc tessellates to
+            # rim points only, which made a disc look coaxial. Add interior
+            # points from the face's own parameter domain.
+            size = max(shape.BoundBox.DiagonalLength / 40, 1e-3)
+            points = list(shape.tessellate(size)[0]) + [v.Point for v in shape.Vertexes]
+            points += [q for q, _ in _domain_samples(shape)]
+        else:
+            return None, "Pick a vertex, an edge or a face."
+        values = [f(q) for q in points]
+        if max(values) - min(values) > _FLAT_TOL:
+            if kind == "Plane":
+                return None, (f"That {what} is not parallel to the face being moved. "
+                              "Pick a vertex, or a parallel edge or face.")
+            return None, (f"That {what} is not coaxial with the round face being moved. "
+                          "Pick a vertex, or a coaxial edge or face.")
+        return values[0], None
 
     def pick(self, shape, label=""):
         """Apply an Up to pick: set the distance and say what happened."""
@@ -277,7 +288,14 @@ class PushPullTaskPanel:
             self.pick_info.setText(f"{label} is level with the face already.".strip())
             return False
         self.pick_info.setText(f"Flush with {label}.".strip() if label else "")
-        self.distance.setProperty("rawValue", round(d, 9))
+        # Apply the exact value to the feature and only show it in the box:
+        # Gui::QuantitySpinBox rounds its value to the displayed decimals
+        # (measured: 2.236 became 2.24), which would make a flush pick on a
+        # non-round dimension miss by up to half a display step.
+        self.distance.blockSignals(True)
+        self.distance.setProperty("rawValue", d)
+        self.distance.blockSignals(False)
+        self.set_distance(d)
         return True
 
     def _on_selection(self):
@@ -312,11 +330,10 @@ class PushPullTaskPanel:
         return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel
 
     def accept(self):
-        # The spin box can hold an unapplied value if the last edit did not
-        # emit valueChanged yet; apply whatever it shows.
-        value = self.distance.property("rawValue")
-        if value != self.obj.Distance.Value:
-            self.set_distance(value)
+        # Every valid edit of the box has already been applied through
+        # valueChanged. Don't re-apply the box's value here: it is rounded
+        # to the displayed decimals, while an Up to pick applies the exact
+        # distance.
         self._update_status()
         if self.error_text():
             return False

@@ -208,7 +208,8 @@ def _check_face_supported(face):
 
 def _base_and_target(obj):
     """(base shape, target face) for a PushPull object, the face re-found
-    geometrically on the current BaseFeature shape (None if it is gone)."""
+    geometrically on the current BaseFeature shape (None if it is gone),
+    both in the Body's local coordinates. Also used by the task panel."""
     base_shape = obj.BaseFeature.Shape
     # Documents saved before curved support have no TargetSurface; they
     # were planar-only by construction.
@@ -220,12 +221,6 @@ def _base_and_target(obj):
         axis=getattr(obj, "TargetAxis", None), radius=getattr(obj, "TargetRadius", 0.0),
     )
     return base_shape, face
-
-
-def target_face(obj):
-    """The face a PushPull object moves, as it is on its BaseFeature now,
-    in the Body's local coordinates; None if it can no longer be found."""
-    return _base_and_target(obj)[1]
 
 
 class PushPullFeature:

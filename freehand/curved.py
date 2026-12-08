@@ -223,6 +223,45 @@ def _is_convex(face, p, n_out):
     return n_out.dot(radial) > 0
 
 
+def _radial_offset(surface, p):
+    """Signed normal distance from the surface to point p, positive away
+    from the axis / centre / tube centre: the change of the radius-like
+    parameter that `_band`'s `grow` must make for the offset surface to
+    pass through p. For a cone, offsetting by grow moves the apex by
+    -grow/sin(alpha) (see _band), so grow = rho cos(alpha) - h sin(alpha)."""
+    if isinstance(surface, Part.Sphere):
+        return (p - V(surface.Center)).Length - surface.Radius
+    if isinstance(surface, Part.Toroid):
+        c, a = V(surface.Center), V(surface.Axis).normalize()
+        w = p - c
+        h = w.dot(a)
+        rho = (w - a * h).Length
+        return math.hypot(rho - surface.MajorRadius, h) - surface.MinorRadius
+    if isinstance(surface, Part.Cone):
+        apex, a, alpha = _cone_axis(surface)
+        w = p - apex
+        h = w.dot(a)
+        rho = (w - a * h).Length
+        return rho * math.cos(alpha) - h * math.sin(alpha)
+    if isinstance(surface, Part.Cylinder):
+        c, a = V(surface.Center), V(surface.Axis).normalize()
+        w = p - c
+        return (w - a * w.dot(a)).Length - surface.Radius
+    raise CurvedPushPullError(f"Unsupported surface {type(surface).__name__}")
+
+
+def distance_to_point_function(solid, face):
+    """A function p -> the push/pull distance that makes `face` (of `solid`,
+    same frame as p) pass through p, with push/pull's sign: positive adds
+    material. Used by the task panel's Up to."""
+    sign = _outward_sign(solid, face)
+    p0, n0 = _domain_samples(face)[0]
+    convex = _is_convex(face, p0, n0 * sign)
+    surface = face.Surface
+    k = 1.0 if convex else -1.0
+    return lambda p: k * _radial_offset(surface, V(p))
+
+
 # ------------------------------------------------------------- neighbours
 def _neighbours(solid, face):
     """[(neighbour_face, shared_edges)] for faces sharing an edge with face."""

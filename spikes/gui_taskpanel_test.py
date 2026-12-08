@@ -249,6 +249,20 @@ try:
         "info:", p.pick_info.text())
     assert close(pp.Distance.Value, -10)
     assert "PushPull.Face" in p.pick_info.text()
+    # A non-round flush height must stay exact through OK: the spin box
+    # rounds to its displayed decimals (2.236 became 2.24), so the pick is
+    # applied to the feature directly and OK does not re-apply the box.
+    m = doc2.addObject("Part::Vertex", "Mark")
+    m.X, m.Y, m.Z = 40, 0, 13.4567891
+    doc2.recompute()
+    pd.pick(doc2.Name, m.Name, "Vertex1")
+    log("picked a vertex at z=13.4567891: Distance", repr(pp.Distance.Value),
+        "box shows", pd.panel().distance.property("rawValue"))
+    assert abs(pp.Distance.Value - 3.4567891) < 1e-9
+    pd.press_ok()
+    log("after OK: Distance", repr(pp.Distance.Value))
+    assert active_panel() is None and abs(pp.Distance.Value - 3.4567891) < 1e-9
+    pp.ViewObject.Proxy.doubleClicked(pp.ViewObject)
     pd.type_distance(18)
     pd.press_ok()
     assert active_panel() is None and close(vol(pp), 2800)
