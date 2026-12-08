@@ -16,11 +16,30 @@ it may have wrapped a loose solid into) or restores the old distance.
 Errors (zero distance, an over-deep pull, a refused curved offset) are
 shown in the panel and OK is refused while the feature is invalid. No
 modal message box: it would hang a test run with no one to click it.
+
+Up to: while the panel is open, clicking a vertex, an edge or a parallel
+flat face anywhere in the document sets the distance that makes the
+target face flush with it (SketchUp's inference idea without a drag UI).
+Flat target faces only for now. Everything is compared in global
+coordinates: the pick comes from getSelectionEx(resolve=0), whose
+SubObjects carry every parent placement, and the target face is taken
+from the BaseFeature shape (Body-local) and moved by the Body's global
+placement.
 """
+
 
 import FreeCAD
 import FreeCADGui
+import Part
 from PySide import QtCore, QtGui
+
+from freehand.feature import target_face
+
+# A face counts as parallel when its normal is within this of the target's.
+_PARALLEL_TOL = 1e-6
+# An edge counts as parallel to the target plane when all its points lie
+# within this distance (mm) of one plane parallel to it.
+_FLAT_TOL = 1e-6
 
 # The panel currently open, if any. Lets tests drive the real panel.
 _active_panel = None
@@ -63,8 +82,20 @@ class PushPullTaskPanel:
         self.status.setStyleSheet("color: #c0392b;")
         layout.addRow(self.status)
 
+        up_to = QtGui.QLabel(
+            "Up to: click a vertex, an edge or a parallel face in the 3D view "
+            "to make the face flush with it.")
+        up_to.setWordWrap(True)
+        layout.addRow(up_to)
+        self.pick_info = QtGui.QLabel()
+        self.pick_info.setWordWrap(True)
+        layout.addRow(self.pick_info)
+
         self.distance.valueChanged.connect(self._on_value_changed)
         self._update_status()
+        FreeCADGui.Selection.clearSelection()
+        self._observer = _PickObserver(self)
+        FreeCADGui.Selection.addObserver(self._observer)
         _active_panel = self
 
     # Live preview -------------------------------------------------------
@@ -96,13 +127,96 @@ class PushPullTaskPanel:
     def _update_status(self):
         self.status.setText(self.error_text())
 
+    # Up to: pick a vertex, edge or face ---------------------------------
+
+    def _target_plane(self):
+        """(point, unit normal) of the target face's original plane, in
+        global coordinates, or None for a curved target."""
+        obj = self.obj
+        if (getattr(obj, "TargetSurface", "") or "Plane") != "Plane":
+            return None
+        face = target_face(obj)
+        if face is None:
+            return None
+        point = face.Vertexes[0].Point
+        normal = face.normalAt(0, 0)
+        body = obj.getParentGeoFeatureGroup()
+        if body is not None:
+            pl = body.getGlobalPlacement()
+            point = pl.multVec(point)
+            normal = pl.Rotation.multVec(normal)
+        normal.normalize()
+        return point, normal
+
+    def distance_to(self, shape):
+        """Distance that makes the target face flush with shape (a Vertex,
+        Edge or Face in global coordinates). Returns (distance, None), or
+        (None, reason) when shape gives no single flush distance."""
+        plane = self._target_plane()
+        if plane is None:
+            return None, "Up to works on flat faces for now."
+        p, n = plane
+        if isinstance(shape, Part.Vertex):
+            return (shape.Point - p).dot(n), None
+        if isinstance(shape, Part.Edge):
+            heights = [(v - p).dot(n) for v in shape.discretize(16)]
+            if max(heights) - min(heights) > _FLAT_TOL:
+                return None, ("That edge is not parallel to the face being moved. Pick a "
+                              "vertex, a parallel edge or a parallel face.")
+            return heights[0], None
+        if isinstance(shape, Part.Face):
+            if not isinstance(shape.Surface, Part.Plane) or \
+                    abs(abs(shape.normalAt(0, 0).dot(n)) - 1) > _PARALLEL_TOL:
+                return None, ("That face is not parallel to the face being moved. Pick a "
+                              "vertex, a parallel edge or a parallel face.")
+            return (shape.Vertexes[0].Point - p).dot(n), None
+        return None, "Pick a vertex, an edge or a face."
+
+    def pick(self, shape, label=""):
+        """Apply an Up to pick: set the distance and say what happened."""
+        d, reason = self.distance_to(shape)
+        if d is None:
+            self.pick_info.setText(reason)
+            return False
+        if abs(d) < 1e-9:
+            self.pick_info.setText(f"{label} is level with the face already.".strip())
+            return False
+        self.pick_info.setText(f"Flush with {label}.".strip() if label else "")
+        self.distance.setProperty("rawValue", round(d, 9))
+        return True
+
+    def _on_selection(self):
+        """Deferred from the selection observer: read the newest pick with
+        resolve=0 (top-level object, full sub-path, global coordinates)."""
+        if _active_panel is not self:
+            return
+        sel = FreeCADGui.Selection.getSelectionEx("", 0)
+        FreeCADGui.Selection.clearSelection()
+        if not sel or not sel[-1].SubElementNames:
+            return
+        item = sel[-1]
+        sub = item.SubElementNames[-1]
+        shape = item.Object.getSubObject(sub)
+        label = item.Object.Label + "." + sub if sub else item.Object.Label
+        # The sub-path names the leaf object too; show that, not the Body.
+        parts = sub.split(".")
+        if len(parts) > 1:
+            leaf = item.Object.getSubObject(".".join(parts[:-1]) + ".", retType=1)
+            if leaf is not None:
+                label = f"{leaf.Label}.{parts[-1]}"
+        self.pick(shape, label)
+
+    def _close(self):
+        global _active_panel
+        _active_panel = None
+        FreeCADGui.Selection.removeObserver(self._observer)
+
     # Task dialog protocol -----------------------------------------------
 
     def getStandardButtons(self):
         return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel
 
     def accept(self):
-        global _active_panel
         # The spin box can hold an unapplied value if the last edit did not
         # emit valueChanged yet; apply whatever it shows.
         value = self.distance.property("rawValue")
@@ -112,13 +226,12 @@ class PushPullTaskPanel:
         if self.error_text():
             return False
         self.doc.commitTransaction()
-        _active_panel = None
+        self._close()
         FreeCADGui.ActiveDocument.resetEdit()
         return True
 
     def reject(self):
-        global _active_panel
-        _active_panel = None
+        self._close()
         # Abort before leaving edit mode: resetEdit() closes (commits) the
         # active transaction. Aborting a create deletes the feature in edit,
         # which ends edit mode by itself; only an edit still needs resetEdit.
@@ -127,3 +240,16 @@ class PushPullTaskPanel:
             FreeCADGui.ActiveDocument.resetEdit()
         self.doc.recompute()
         return True
+
+
+class _PickObserver:
+    """Selection observer for Up to. The work is deferred to the event loop:
+    recomputing and clearing the selection from inside FreeCAD's selection
+    callback would change the selection while it is being reported."""
+
+    def __init__(self, panel):
+        self.panel = panel
+
+    def addSelection(self, doc, obj, sub, pnt):
+        if sub:
+            QtCore.QTimer.singleShot(0, self.panel._on_selection)

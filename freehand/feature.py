@@ -206,6 +206,28 @@ def _check_face_supported(face):
         )
 
 
+def _base_and_target(obj):
+    """(base shape, target face) for a PushPull object, the face re-found
+    geometrically on the current BaseFeature shape (None if it is gone)."""
+    base_shape = obj.BaseFeature.Shape
+    # Documents saved before curved support have no TargetSurface; they
+    # were planar-only by construction.
+    kind = getattr(obj, "TargetSurface", "") or "Plane"
+    if kind != "Plane":
+        base_shape = _refined(base_shape)
+    face = _matching_face(
+        base_shape, obj.TargetCentroid, obj.TargetNormal, kind=kind,
+        axis=getattr(obj, "TargetAxis", None), radius=getattr(obj, "TargetRadius", 0.0),
+    )
+    return base_shape, face
+
+
+def target_face(obj):
+    """The face a PushPull object moves, as it is on its BaseFeature now,
+    in the Body's local coordinates; None if it can no longer be found."""
+    return _base_and_target(obj)[1]
+
+
 class PushPullFeature:
     """Proxy for a PartDesign::FeaturePython object that push-pulls one
     face of a BaseFeature shape: planar faces by a prism, curved faces by
@@ -228,16 +250,8 @@ class PushPullFeature:
         if distance == 0:
             raise ValueError("Push/pull distance cannot be zero")
 
-        base_shape = obj.BaseFeature.Shape
-        # Documents saved before curved support have no TargetSurface; they
-        # were planar-only by construction.
+        base_shape, face = _base_and_target(obj)
         kind = getattr(obj, "TargetSurface", "") or "Plane"
-        if kind != "Plane":
-            base_shape = _refined(base_shape)
-        face = _matching_face(
-            base_shape, obj.TargetCentroid, obj.TargetNormal, kind=kind,
-            axis=getattr(obj, "TargetAxis", None), radius=getattr(obj, "TargetRadius", 0.0),
-        )
         if face is None:
             raise ValueError(
                 "The target face could no longer be found on BaseFeature - "

@@ -1,7 +1,8 @@
 """GUI regression test for the Push/Pull task panel (freehand/taskpanel.py):
 live preview, error display without a modal dialog, OK/Cancel through the
-real task-view buttons, one undo step per create or edit, and re-editing
-by double-click.
+real task-view buttons, one undo step per create or edit, re-editing by
+double-click, and Up to (click a vertex, edge or parallel face to make the
+face flush with it), including through a rotated Body placement.
 
 Run with: <freecad-gui-binary> spikes/gui_taskpanel_test.py
 Locally on the flatpak, use a fresh user profile (an add-on in the everyday
@@ -177,6 +178,101 @@ try:
     pp2 = doc.getObject("PushPull001")
     assert pp2 is not None and close(vol(pp2), 1500)
     assert pp2.getParentGeoFeatureGroup() is body and body.Tip is pp2
+
+    log("\n=== Up to: pick a vertex, edge or face to push flush with it ===")
+    doc2 = App.newDocument("UpToTest")
+    Gui.ActiveDocument = Gui.getDocument(doc2.Name)
+    a = doc2.addObject("Part::Box", "A")
+    a.Length = a.Width = a.Height = 10
+    b = doc2.addObject("Part::Box", "B")  # spans z 3..28, beside A
+    b.Length = b.Width = 10
+    b.Height = 25
+    b.Placement = App.Placement(App.Vector(20, 0, 3), App.Rotation())
+    doc2.recompute()
+
+    def face_where(obj, pred):
+        for i, f in enumerate(obj.Shape.Faces):
+            if pred(f):
+                return f"Face{i + 1}"
+        raise AssertionError("no such face")
+
+    def edge_where(obj, pred):
+        for i, e in enumerate(obj.Shape.Edges):
+            if pred(e):
+                return f"Edge{i + 1}"
+        raise AssertionError("no such edge")
+
+    def vertex_where(obj, pred):
+        for i, v in enumerate(obj.Shape.Vertexes):
+            if pred(v.Point):
+                return f"Vertex{i + 1}"
+        raise AssertionError("no such vertex")
+
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc2.Name, a.Name, top_face(a))
+    Gui.runCommand("Freehand_PushPull")
+    pp = doc2.getObject("PushPull")
+    p = pd.panel()
+
+    pd.pick(doc2.Name, b.Name, face_where(b, lambda f: f.normalAt(0, 0).z > 0.99))
+    log("picked B's top face: Distance", pp.Distance.Value, "info:", p.pick_info.text())
+    assert close(pp.Distance.Value, 18) and close(vol(pp), 2800)
+    assert "B.Face" in p.pick_info.text()
+    assert not Gui.Selection.getSelectionEx(), "a pick should not stay selected"
+
+    pd.pick(doc2.Name, b.Name, edge_where(
+        b, lambda e: all(abs(v.Point.z - 3) < 1e-9 for v in e.Vertexes)))
+    log("picked a bottom edge of B: Distance", pp.Distance.Value)
+    assert close(pp.Distance.Value, -7) and close(vol(pp), 300)
+
+    pd.pick(doc2.Name, b.Name, vertex_where(b, lambda q: abs(q.z - 28) < 1e-9))
+    log("picked a top vertex of B: Distance", pp.Distance.Value)
+    assert close(pp.Distance.Value, 18)
+
+    pd.pick(doc2.Name, b.Name, face_where(b, lambda f: abs(f.normalAt(0, 0).x) > 0.99))
+    log("picked B's side face:", repr(p.pick_info.text()), "Distance", pp.Distance.Value)
+    assert "not parallel" in p.pick_info.text() and close(pp.Distance.Value, 18)
+
+    pd.pick(doc2.Name, b.Name, edge_where(
+        b, lambda e: abs(e.Vertexes[0].Point.z - e.Vertexes[1].Point.z) > 1))
+    log("picked a vertical edge:", repr(p.pick_info.text()))
+    assert "not parallel" in p.pick_info.text() and close(pp.Distance.Value, 18)
+
+    # A pick on the push-pull's own preview, through the Body path a real
+    # click produces: its bottom face is the original z=0 plane, 10 below
+    # the target face's original plane.
+    body = pp.getParentGeoFeatureGroup()
+    pd.pick(doc2.Name, body.Name, pp.Name + "." +
+            face_where(pp, lambda f: f.normalAt(0, 0).z < -0.99))
+    log("picked own bottom face via Body path: Distance", pp.Distance.Value,
+        "info:", p.pick_info.text())
+    assert close(pp.Distance.Value, -10)
+    assert "PushPull.Face" in p.pick_info.text()
+    pd.type_distance(18)
+    pd.press_ok()
+    assert active_panel() is None and close(vol(pp), 2800)
+
+    log("\n=== Up to through a rotated, placed solid (global coordinates) ===")
+    d = doc2.addObject("Part::Box", "D")  # rotated so its local +z faces global -y
+    d.Length = d.Width = d.Height = 10
+    d.Placement = App.Placement(App.Vector(0, 40, 5), App.Rotation(App.Vector(1, 0, 0), 90))
+    doc2.recompute()
+    d_face = face_where(d, lambda f: f.normalAt(0, 0).y < -0.99)
+    d_y = d.Shape.getElement(d_face).Vertexes[0].Point.y
+    log("D's -y face sits at y =", d_y)
+    assert close(d_y, 30)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc2.Name, d.Name, d_face)
+    Gui.runCommand("Freehand_PushPull")
+    ppd = doc2.getObject("PushPull001")
+    pd.pick(doc2.Name, b.Name, vertex_where(b, lambda q: abs(q.y) < 1e-9))
+    log("picked a vertex of B at y=0: Distance", ppd.Distance.Value, "(expect 30)")
+    assert close(ppd.Distance.Value, 30) and close(vol(ppd), 4000)
+    pd.press_ok()
+    bd = ppd.getParentGeoFeatureGroup()
+    gl = [bd.getGlobalPlacement().multVec(v.Point).y for v in ppd.Shape.Vertexes]
+    log("global y range of the result:", min(gl), max(gl), "(expect 0 .. 40)")
+    assert close(min(gl), 0) and close(max(gl), 40)
 
     log("\nAll assertions passed.")
 except Exception:

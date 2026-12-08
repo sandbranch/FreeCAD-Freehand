@@ -54,6 +54,15 @@ def type_text(text):
     QtGui.QApplication.processEvents()
 
 
+def pick(doc_name, obj_name, sub):
+    """Click a sub-element in the 3D view while the panel is open. Pass the
+    path a real click produces: the top-level object and the full sub-path,
+    e.g. ("Body", "PushPull.Face6") for a feature inside a Body."""
+    Gui.Selection.addSelection(doc_name, obj_name, sub)
+    for _ in range(5):  # the panel handles picks on the next event-loop turn
+        QtGui.QApplication.processEvents()
+
+
 def _button(which):
     # The task view's own OK/Cancel live in a Gui::TaskView::TaskEditControl.
     # Not filtered on visibility: a GUI-mode script runs before the main
