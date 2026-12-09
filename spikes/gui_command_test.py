@@ -52,11 +52,11 @@ try:
     doc.recompute()
     Gui.ActiveDocument = Gui.getDocument(doc.Name)
 
-    log("\n=== IsActive(): no selection ===")
+    log("\n=== IsActive(): no selection starts the drag mode, so it is enabled ===")
     Gui.Selection.clearSelection()
     active = Gui.isCommandActive("Freehand_PushPull")
-    log("IsActive():", active, "(expect False)")
-    assert active is False
+    log("IsActive():", active, "(expect True; the mode itself is in gui_drag_test.py)")
+    assert active is True
 
     log("\n=== IsActive(): an EDGE selected, not a face ===")
     Gui.Selection.addSelection(doc.Name, box.Name, "Edge1")

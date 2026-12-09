@@ -10,7 +10,8 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 
 ## What it does today
 
-- Select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) and run **Push/Pull Face**.
+- **Click and drag:** with nothing selected, press **Push/Pull Face** to enter Push/Pull mode. Drag any face and it follows the mouse, previewing live; release to apply. Click a face without dragging and a small distance box opens next to it: type a value, Enter applies, Esc cancels. Esc (or Close in the task view) ends the mode. Works with every FreeCAD navigation style; the view still rotates and pans as usual.
+- Or select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) first and run **Push/Pull Face** for the full task panel.
 - **Planar faces** are extruded or cut along their normal.
 - **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
 - Enter a distance in the Push/Pull task panel: positive pushes (adds material), negative pulls (removes material). The model updates live as you type or scroll the value; OK keeps it, Cancel leaves the model as it was. If a distance can't give a valid solid, the panel says why and OK waits until you fix it.
@@ -21,7 +22,7 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 
 ## What it deliberately doesn't do (yet)
 
-- **No drag UI.** v1 uses FreeCAD's standard select-a-face-then-run-a-command flow with a task panel, not SketchUp's live hover/drag. This was a deliberate v1 scope decision, not an oversight: it keeps the mechanic itself (the actual hard, novel part) solid before investing in a bigger, riskier custom-viewport-tool UI. "Push-pull" here means SketchUp's *mental model* (draw a face, push it), not a pixel-for-pixel recreation of its interaction.
+- **No inference while dragging yet.** A drag follows the mouse (and the grid, if Snap to grid is on), but doesn't yet snap to other geometry as you pass over it; use the task panel's Up to for that.
 - **No fillets, slot ends or free-form (B-spline) faces.** A face that meets its neighbour tangentially (a fillet, the round end of a slot) has no well-defined "move this face, keep the neighbours" result; change the radius in the feature that made it. B-spline faces are refused because none of the OCCT routes tried handled them reliably (see CLAUDE.md, Spike 6). Both are refused with a clear message rather than producing wrong geometry.
 - **Not in the FreeCAD Addon Manager yet.** See Installation below for the current manual method.
 
@@ -34,6 +35,10 @@ Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it ma
 3. Restart FreeCAD (or run the macro) and select **Freehand** from the workbench dropdown.
 
 ## Usage
+
+**Quickest:** with nothing selected, press **Push/Pull Face**, then drag a face (or click it and type a distance). Press Esc when done.
+
+**With the full panel:**
 
 1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything).
 2. Select a planar, cylindrical, conical, spherical or toroidal face in the 3D view.

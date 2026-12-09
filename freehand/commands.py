@@ -20,8 +20,9 @@ class PushPullFaceCommand:
         return {
             "Pixmap": os.path.join(_ICON_DIR, "PushPull.svg"),
             "MenuText": "Push/Pull Face",
-            "ToolTip": "Select a planar face, or a cylindrical, conical, spherical or "
-                       "toroidal face, then push (add material) or pull (remove material)",
+            "ToolTip": "With nothing selected: drag a face to push or pull it, or "
+                       "click it to type a distance. With a face selected: open "
+                       "the Push/Pull panel for it",
         }
 
     def IsActive(self):
@@ -30,6 +31,10 @@ class PushPullFaceCommand:
         if FreeCADGui.Control.activeDialog():
             return False
         sel = FreeCADGui.Selection.getSelectionEx()
+        if not sel:
+            # Nothing selected: start the click-and-drag mode.
+            return FreeCAD.ActiveDocument is not None and \
+                FreeCADGui.ActiveDocument is not None
         if len(sel) != 1 or len(sel[0].SubElementNames) != 1:
             return False
         sub_name = sel[0].SubElementNames[0]
@@ -41,7 +46,12 @@ class PushPullFaceCommand:
         return isinstance(face.Surface, Part.Plane) or is_supported_curved(face)
 
     def Activated(self):
-        sel = FreeCADGui.Selection.getSelectionEx()[0]
+        sels = FreeCADGui.Selection.getSelectionEx()
+        if not sels:
+            from freehand.tool import PushPullTool
+            PushPullTool(FreeCAD.ActiveDocument)
+            return
+        sel = sels[0]
         base_feature = sel.Object
         face = sel.SubObjects[0]
         doc = base_feature.Document

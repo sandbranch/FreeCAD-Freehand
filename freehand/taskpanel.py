@@ -26,16 +26,9 @@ pick comes from getSelectionEx(resolve=0), whose SubObjects carry every
 parent placement (global coordinates); its points are moved into the
 Body's frame, where the target face and its distance function live.
 
-Snap to grid: when on, stepping the distance (scroll wheel, arrow keys,
-Page Up/Down, the spin box arrows) lands on multiples of the grid step,
-so 7.3 steps up to 10 on a 5 mm grid. Typed values and Up to picks stay
-exact: a typed number or a flush pick means exactly that. The setting and
-the step are kept in Freehand's preferences; the step starts from Draft's
-grid spacing.
+Snap to grid, the distance box and the error text are shared with the
+drag tool and its popup: see freehand/distancebox.py.
 """
-
-
-import math
 
 import FreeCAD
 import FreeCADGui
@@ -43,45 +36,14 @@ import Part
 from PySide import QtCore, QtGui
 
 from freehand.curved import _domain_samples, distance_to_point_function
+from freehand import distancebox
+from freehand.distancebox import DistanceBox, feature_error
 from freehand.feature import _base_and_target
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Freehand"
-_DRAFT_PREFS = "User parameter:BaseApp/Preferences/Mod/Draft"
-
-
-def _prefs():
-    return FreeCAD.ParamGet(PREFS)
-
-
-def default_grid_step():
-    """Grid step in mm: Freehand's saved step, else Draft's grid spacing,
-    else 1 mm."""
-    for group, key in ((PREFS, "GridStep"), (_DRAFT_PREFS, "gridSpacing")):
-        text = FreeCAD.ParamGet(group).GetString(key, "")
-        if text:
-            try:
-                value = FreeCAD.Units.Quantity(text).Value
-            except Exception:
-                continue
-            if value > 0:
-                return value
-    return 1.0
-
-
-def snap_step(old, new, grid):
-    """Where a step from old towards new lands on a grid of size grid: the
-    step count is kept (one arrow press is one grid line, Page Up is ten)
-    but counted from the grid line on the near side of old, so an off-grid
-    value moves onto the grid instead of staying off it."""
-    steps = round((new - old) / grid)
-    if steps == 0:
-        return old
-    eps = 1e-9
-    if steps > 0:
-        base = math.floor(old / grid + eps) * grid
-    else:
-        base = math.ceil(old / grid - eps) * grid
-    return round(base + steps * grid, 9)
+# Re-exported for callers and tests that used them from here.
+PREFS = distancebox.PREFS
+default_grid_step = distancebox.default_grid_step
+snap_step = distancebox.snap_step
 
 
 # A picked edge or face gives one distance when all its sample points agree
@@ -109,15 +71,9 @@ class PushPullTaskPanel:
         self.form.setWindowTitle("Push/Pull")
         layout = QtGui.QFormLayout(self.form)
 
-        self.distance = FreeCADGui.UiLoader().createWidget("Gui::QuantitySpinBox")
-        self.distance.setProperty("unit", "mm")
-        self.distance.setProperty("minimum", -1e7)
-        self.distance.setProperty("maximum", 1e7)
-        self.distance.setProperty("singleStep", 1.0)
-        self.distance.setProperty("rawValue", obj.Distance.Value)
-        self.distance.setToolTip(
-            "Positive pushes the face outward (adds material), "
-            "negative pulls it inward (removes material)")
+        self.box = DistanceBox(obj.Distance.Value, self.set_distance,
+                               lambda: self.obj.Distance.Value)
+        self.distance = self.box.widget
         layout.addRow("Distance:", self.distance)
 
         hint = QtGui.QLabel("Positive pushes (adds material), negative pulls (removes material).")
@@ -136,7 +92,7 @@ class PushPullTaskPanel:
         self.snap.setToolTip(
             "Scrolling or stepping the distance lands on multiples of the grid "
             "step. Typed values and Up to picks stay exact.")
-        self.snap.setChecked(_prefs().GetBool("SnapToGrid", False))
+        self.snap.setChecked(distancebox.snap_enabled())
         self.grid = FreeCADGui.UiLoader().createWidget("Gui::QuantitySpinBox")
         self.grid.setProperty("unit", "mm")
         self.grid.setProperty("minimum", 0.001)
@@ -146,12 +102,8 @@ class PushPullTaskPanel:
         grid_layout.addWidget(self.snap)
         grid_layout.addWidget(self.grid)
         layout.addRow(grid_row)
-        self._stepping = False
-        self._step_filter = _StepFilter(self)
-        self.distance.installEventFilter(self._step_filter)
         self.snap.toggled.connect(self._on_snap_changed)
         self.grid.valueChanged.connect(self._on_snap_changed)
-        self._apply_step()
 
         up_to = QtGui.QLabel(
             "Up to: click a vertex, edge or face in the 3D view to move the face "
@@ -162,7 +114,6 @@ class PushPullTaskPanel:
         self.pick_info.setWordWrap(True)
         layout.addRow(self.pick_info)
 
-        self.distance.valueChanged.connect(self._on_value_changed)
         self._update_status()
         FreeCADGui.Selection.clearSelection()
         self._observer = _PickObserver(self)
@@ -171,31 +122,14 @@ class PushPullTaskPanel:
 
     # Live preview -------------------------------------------------------
 
-    def _on_value_changed(self, *args):
-        value = self.distance.property("rawValue")
-        if self._stepping and self.snap.isChecked():
-            snapped = snap_step(self.obj.Distance.Value, value, self.grid_step())
-            if snapped != value:
-                self.distance.blockSignals(True)
-                self.distance.setProperty("rawValue", snapped)
-                self.distance.blockSignals(False)
-                value = snapped
-        self.set_distance(value)
-
     # Snap to grid -------------------------------------------------------
 
     def grid_step(self):
         return self.grid.property("rawValue")
 
-    def _apply_step(self):
-        """One step of the distance box is one grid line when snapping."""
-        step = self.grid_step() if self.snap.isChecked() else 1.0
-        self.distance.setProperty("singleStep", step)
-
     def _on_snap_changed(self, *args):
-        _prefs().SetBool("SnapToGrid", self.snap.isChecked())
-        _prefs().SetString("GridStep", f"{self.grid_step():g} mm")
-        self._apply_step()
+        distancebox.save_grid(self.snap.isChecked(), self.grid_step())
+        self.box.refresh_step()
 
     def set_distance(self, value):
         """Apply a distance to the feature and recompute it (the preview)."""
@@ -205,18 +139,7 @@ class PushPullTaskPanel:
 
     def error_text(self):
         """Why the feature is currently invalid, or '' if it is fine."""
-        if self.obj.Distance.Value == 0:
-            return "Enter a non-zero distance."
-        if "Invalid" in self.obj.State or not self.obj.Shape.Faces:
-            text = ""
-            try:
-                text = self.obj.getStatusString()
-            except Exception:
-                pass
-            if not text or text == "Valid":
-                text = "This distance does not give a valid solid."
-            return text
-        return ""
+        return feature_error(self.obj)
 
     def _update_status(self):
         self.status.setText(self.error_text())
@@ -292,9 +215,7 @@ class PushPullTaskPanel:
         # Gui::QuantitySpinBox rounds its value to the displayed decimals
         # (measured: 2.236 became 2.24), which would make a flush pick on a
         # non-round dimension miss by up to half a display step.
-        self.distance.blockSignals(True)
-        self.distance.setProperty("rawValue", d)
-        self.distance.blockSignals(False)
+        self.box.show(d)
         self.set_distance(d)
         return True
 
@@ -365,35 +286,3 @@ class _PickObserver:
     def addSelection(self, doc, obj, sub, pnt):
         if sub:
             QtCore.QTimer.singleShot(0, self.panel._on_selection)
-
-
-class _StepFilter(QtCore.QObject):
-    """Marks distance changes that come from stepping (wheel, arrow keys,
-    Page Up/Down, the spin box's own arrow buttons) rather than typing, so
-    only those snap to the grid. Wheel and key events are delivered here
-    and re-sent straight to the widget with the flag set; a mouse press on
-    the spin box itself (typing clicks go to its line edit child) holds the
-    flag until release, which covers the auto-repeat of a held arrow."""
-
-    _STEP_KEYS = (QtCore.Qt.Key_Up, QtCore.Qt.Key_Down,
-                  QtCore.Qt.Key_PageUp, QtCore.Qt.Key_PageDown)
-
-    def __init__(self, panel):
-        super().__init__()
-        self.panel = panel
-
-    def eventFilter(self, watched, event):
-        t = event.type()
-        if t == QtCore.QEvent.Wheel or (
-                t == QtCore.QEvent.KeyPress and event.key() in self._STEP_KEYS):
-            self.panel._stepping = True
-            try:
-                watched.event(event)
-            finally:
-                self.panel._stepping = False
-            return True
-        if t == QtCore.QEvent.MouseButtonPress:
-            self.panel._stepping = True
-        elif t == QtCore.QEvent.MouseButtonRelease:
-            self.panel._stepping = False
-        return False
