@@ -388,11 +388,13 @@ def push_pull_clicked(doc, base, face, distance, gface=None, top=None, sub=None)
     other copies stayed as they were, and the new Body depended on a
     hidden Link. The click path is kept on the feature (Proxy.click, for
     this session) so Up to and snapping measure from the clicked copy."""
-    if base is None or base.TypeId != "App::Link" or gface is None:
+    linked = _linked(base)
+    if linked is not None:
+        refuse_other_document(linked, top or base)
+    if linked is None or gface is None:
         obj = make_push_pull(doc, base, face, distance)
         _remember_click(obj, top, sub)
         return obj
-    linked = base.getLinkedObject(True)
     # The face in the linked object's own (unplaced) frame, read through
     # the copy that was clicked.
     local = gface.transformed(global_placement(linked, top, sub).inverse().toMatrix())
@@ -406,14 +408,52 @@ def push_pull_clicked(doc, base, face, distance, gface=None, top=None, sub=None)
             raise ValueError("The linked Body has no features to push or pull.")
         obj = make_push_pull(doc, body.Tip, local, distance)
     else:
-        links = [o for o in linked.InList
-                 if o.TypeId == "App::Link" and o.getLinkedObject(False) is linked]
+        links = [o for o in linked.InList if _links_to(o, linked)]
         obj = make_push_pull(doc, linked, local.transformed(linked.Placement.toMatrix()), distance)
         new_body = obj.getParentGeoFeatureGroup()
         for link in links:
             link.LinkedObject = new_body
     _remember_click(obj, top, sub)
     return obj
+
+
+def _linked(obj):
+    """What obj shows if it is a Link of any kind (App::Link, an array's
+    App::LinkElement, ...), else None. Measured: a click on an array
+    element selects the App::LinkElement, which a TypeId check for
+    App::Link missed, so the element itself was wrapped into a Body."""
+    try:
+        linked = obj.getLinkedObject(True)
+    except Exception:
+        return None
+    return linked if linked is not None and linked is not obj else None
+
+
+def refuse_other_document(target, clicked):
+    """Raise ValueError if target is in another document than the clicked
+    object. Measured before this: a push through a Link into a library
+    document added a Body and a Push/Pull to the library, outside this
+    document's undo, and the task panel never opened. Changing another
+    file from one of its uses is better done in that file."""
+    if target.Document is not clicked.Document:
+        raise ValueError(
+            f"{target.Label} is in another document ({target.Document.Label}). "
+            "Open that document and push or pull it there: from here it would "
+            "change another file, outside this document's undo.")
+
+
+def _links_to(o, target):
+    """True for an App::Link (a single Link or a Link array) whose
+    LinkedObject is target. Array elements (App::LinkElement) follow their
+    array, so they are not retargeted themselves. Measured: comparing
+    getLinkedObject(False) missed a Link array, so its elements kept
+    showing the old solid."""
+    if o.TypeId != "App::Link":
+        return False
+    lo = getattr(o, "LinkedObject", None)
+    if isinstance(lo, tuple):
+        lo = lo[0] if lo else None
+    return lo is target
 
 
 def _remember_click(obj, top, sub):

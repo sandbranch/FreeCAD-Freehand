@@ -171,7 +171,10 @@ def edit_for(obj, gface, root=None, sub=None):
     if obj is not None and hasattr(obj, "getLinkedObject"):
         # A click on a Link selects the Link itself; edit what it points to
         # (every copy follows, as Links do), placed along the click's path.
+        clicked = root if root is not None else obj
         obj = obj.getLinkedObject(True)
+        if obj is not None and obj.Document is not clicked.Document:
+            return None     # another document: refused in push_pull_clicked
     plan_for = _PLANS.get(getattr(obj, "TypeId", None))
     if plan_for is None or gface is None:
         return None

@@ -211,6 +211,137 @@ try:
     tool.escape()
     pump()
 
+    log("\n=== Links in containers, LinkTransform, arrays, another document ===")
+    import tempfile
+    tmp = tempfile.mkdtemp()
+
+    def push_through(d, top, sub, copies):
+        """Select-first push of 3 mm with an Up to 7 out first. Returns
+        (up_to, clicked face offset, [copy volumes before], [after],
+        [after undo])."""
+        sh = top.getSubObject(sub)
+        n, c0 = sh.normalAt(0, 0), sh.CenterOfMass
+        vols = lambda: [round(t.getSubObject(p).Volume, 6) for t, p in copies]  # noqa: E731
+        v0 = vols()
+        mark = d.addObject("Part::Vertex", "Mark")
+        mp = c0 + n * 7
+        mark.X, mark.Y, mark.Z = mp.x, mp.y, mp.z
+        d.recompute()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(d.Name, top.Name, sub)
+        Gui.runCommand("Freehand_PushPull")
+        panel = pd.active_panel()
+        if panel is None:
+            return None, None, v0, vols(), None
+        pd.pick(d.Name, mark.Name, "Vertex1")
+        up_to = panel.obj.Distance.Value
+        pd.type_distance(3.0)
+        pd.press_ok()
+        d.recompute()
+        prefix = sub.rsplit(".", 1)[0] + "." if "." in sub else ""
+        moved = [(f.CenterOfMass - c0).dot(n) for f in top.getSubObject(prefix).Faces
+                 if f.normalAt(0, 0).dot(n) > 0.99]
+        v1 = vols()
+        d.undo()
+        d.recompute()
+        return up_to, moved, v0, v1, vols()
+
+    def up_face(top, prefix, target):
+        up = App.GeoFeature.getGlobalPlacementOf(target, top, prefix + "Face1").Rotation.multVec(V(0, 0, 1)) \
+            if not getattr(target, "LinkTransform", False) else None
+        sh = top.getSubObject(prefix)
+        return prefix + [f"Face{i + 1}" for i, f in enumerate(sh.Faces)
+                         if f.normalAt(0, 0).dot(up) > 0.99][0]
+
+    d = App.newDocument("Containers")
+    d.UndoMode = 1
+    src_part = d.addObject("App::Part", "SrcPart")
+    src_part.Placement = App.Placement(V(0, 0, 50), App.Rotation(V(0, 0, 1), 30))
+    s1 = d.addObject("Part::Feature", "Solid")
+    s1.Shape = Part.makeBox(10, 6, 4)
+    src_part.addObject(s1)
+    b1 = d.addObject("PartDesign::Body", "Body")
+    src_part.addObject(b1)
+    ab = b1.newObject("PartDesign::AdditiveBox", "Add")
+    ab.Length, ab.Width, ab.Height = 10, 6, 4
+    b1.Placement.Base = V(0, 20, 0)
+    holder = d.addObject("App::Part", "Holder")
+    holder.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 1, 0), 45))
+    for name, target, at in (("LinkSolid", s1, V(0, 0, 0)), ("LinkBody", b1, V(0, 30, 0))):
+        lk = d.addObject("App::Link", name)
+        lk.LinkedObject = target
+        lk.Placement = App.Placement(at, App.Rotation(V(1, 0, 0), 90))
+        holder.addObject(lk)
+    d.recompute()
+    for name, target, copies in (("LinkSolid", s1, [(holder, "LinkSolid.")]),
+                                 ("LinkBody", b1, [(holder, "LinkBody."), (src_part, "Body.")])):
+        r = push_through(d, holder, up_face(holder, name + ".", target), copies)
+        log("in a rotated App::Part, Link to", target.TypeId, "->", r)
+        assert close(r[0], 7) and len(r[1]) == 1 and close(r[1][0], 3)
+        assert all(close(b - a, 180) for a, b in zip(r[2], r[3])) and r[4] == r[2]
+
+    d2 = App.newDocument("Transform")
+    d2.UndoMode = 1
+    s2 = d2.addObject("Part::Feature", "Solid")
+    s2.Shape = Part.makeBox(10, 6, 4)
+    s2.Placement = App.Placement(V(5, 5, 5), App.Rotation(V(0, 0, 1), 20))
+    lt = d2.addObject("App::Link", "LinkT")
+    lt.LinkedObject = s2
+    lt.LinkTransform = True
+    lt.Placement = App.Placement(V(50, 0, 0), App.Rotation(V(1, 0, 0), 90))
+    d2.recompute()
+    up = lt.getSubObject(".", retType=3).Rotation.multVec(V(0, 0, 1))
+    f2 = [f"Face{i + 1}" for i, f in enumerate(lt.getSubObject("").Faces) if f.normalAt(0, 0).dot(up) > 0.99][0]
+    r = push_through(d2, lt, f2, [(lt, "")])
+    log("LinkTransform on ->", r)
+    assert close(r[0], 7), "getGlobalPlacementOf ignores LinkTransform: measured 12 here"
+    assert len(r[1]) == 1 and close(r[1][0], 3) and close(r[3][0] - r[2][0], 180) and r[4] == r[2]
+
+    d3 = App.newDocument("Array")
+    d3.UndoMode = 1
+    s3 = d3.addObject("Part::Feature", "Solid")
+    s3.Shape = Part.makeBox(10, 6, 4)
+    arr = d3.addObject("App::Link", "Arr")
+    arr.LinkedObject = s3
+    arr.ElementCount = 3
+    d3.recompute()
+    for i, e in enumerate(arr.ElementList):
+        e.Placement = App.Placement(V(0, 20 * i, 0), App.Rotation(V(1, 0, 0), 90 * i))
+    d3.recompute()
+    el = arr.ElementList[1]
+    up = arr.getSubObject(el.Name + ".", retType=3).Rotation.multVec(V(0, 0, 1))
+    f3 = el.Name + "." + [f"Face{i + 1}" for i, f in enumerate(arr.getSubObject(el.Name + ".").Faces)
+                          if f.normalAt(0, 0).dot(up) > 0.99][0]
+    r = push_through(d3, arr, f3, [(arr, e.Name + ".") for e in arr.ElementList])
+    log("Link array, element 1 ->", r)
+    assert close(r[0], 7) and len(r[1]) == 1 and close(r[1][0], 3)
+    assert all(close(b - a, 180) for a, b in zip(r[2], r[3])), "every element follows"
+    assert r[4] == r[2]
+
+    lib = App.newDocument("Library")
+    ls = lib.addObject("Part::Feature", "Solid")
+    ls.Shape = Part.makeBox(10, 6, 4)
+    lbox = lib.addObject("Part::Box", "LibBox")
+    lib.recompute()
+    lib.saveAs(os.path.join(tmp, "Library.FCStd"))
+    d4 = App.newDocument("UsesLibrary")
+    d4.saveAs(os.path.join(tmp, "UsesLibrary.FCStd"))
+    d4.UndoMode = 1
+    Gui.ActiveDocument = Gui.getDocument(d4.Name)
+    for name, target in (("LinkX", ls), ("LinkBox", lbox)):
+        lk = d4.addObject("App::Link", name)
+        lk.LinkedObject = target
+        lk.Placement.Base = V(0, 40 if name == "LinkBox" else 0, 0)
+        d4.recompute()
+        f4 = [f"Face{i + 1}" for i, f in enumerate(lk.getSubObject("").Faces) if f.normalAt(0, 0).z > 0.99][0]
+        lib_before = [o.Name for o in lib.Objects]
+        r = push_through(d4, lk, f4, [(lk, "")])
+        log("Link into another document,", target.TypeId, "->", r, "| status bar:",
+            Gui.getMainWindow().statusBar().currentMessage())
+        assert r[0] is None, "refused: no panel"
+        assert [o.Name for o in lib.Objects] == lib_before and r[3] == r[2]
+        assert "another document" in Gui.getMainWindow().statusBar().currentMessage()
+
     log("\nAll assertions passed.")
 except Exception:
     log(traceback.format_exc())

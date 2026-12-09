@@ -112,10 +112,10 @@ def continued_feature(target):
     feature rather than piling up a new one per drag (David, 2026-12-09,
     with a tree of 30 PushPulls after some dragging)."""
     obj = target.base
-    if obj is not None and obj.TypeId == "App::Link":
-        # A copy through a Link: its Body's newest feature (see
-        # feature.push_pull_clicked).
-        linked = obj.getLinkedObject(True)
+    linked = obj.getLinkedObject(True) if obj is not None else None
+    if linked is not None and linked is not obj:
+        # A copy through a Link or array element: its Body's newest
+        # feature (see feature.push_pull_clicked).
         obj = linked.Tip if linked.TypeId == "PartDesign::Body" else linked
     if target.gface is None or type(getattr(obj, "Proxy", None)).__name__ != "PushPullFeature":
         return None

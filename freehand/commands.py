@@ -85,6 +85,10 @@ class PushPullFaceCommand:
         except ValueError as e:
             doc.abortTransaction()
             FreeCAD.Console.PrintError(f"Push/Pull: {e}\n")
+            try:
+                FreeCADGui.getMainWindow().statusBar().showMessage(f"Push/Pull: {e}", 8000)
+            except Exception:
+                pass
             return
         FreeCADGui.Selection.clearSelection()
         obj.ViewObject.Proxy.is_new = True
