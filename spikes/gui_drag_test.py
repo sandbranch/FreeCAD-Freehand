@@ -122,6 +122,37 @@ try:
     assert pp2.Distance.Value == 5.0
     distancebox.save_grid(False, 1.0)
 
+    log("\n=== Snap on, the start of a drag rounds to 0: the face stays put ===")
+    # David saw the face jump at the start of every drag with Snap to grid
+    # on: at 0 the feature was invalid and showed its creation distance.
+    distancebox.save_grid(True, 1.0)
+    tip0 = doc.getObject("Body").Tip
+    vol0 = vol(tip0)
+    names = set(o.Name for o in doc.Objects)
+    undo_s = doc.UndoCount
+    n = V(0, 0, 1)
+    assert tool.mouse_down(vp(V(5, 5, 17))) is True
+    top = V(5, 5, 17)
+    a = vp(top)
+    tool.mouse_move(vp(top + n * 0.3))
+    pump()
+    log("0.3 mm into the drag: drag_obj", tool.drag_obj, "tip", doc.getObject("Body").Tip.Name,
+        "new objects", set(o.Name for o in doc.Objects) - names)
+    assert tool.drag is not None and tool.drag_obj is None
+    assert set(o.Name for o in doc.Objects) == names
+    assert abs(vol(doc.getObject("Body").Tip) - vol0) < 1e-9
+    tool.mouse_move(vp(top + n * 1.3))
+    pump()
+    assert tool.drag_obj is not None and tool.drag_obj.Distance.Value == 1.0
+    tool.mouse_move(vp(top + n * 0.2))
+    pump()
+    assert tool.drag_obj is None and set(o.Name for o in doc.Objects) == names
+    tool.mouse_up(vp(top + n * 0.2))
+    pump()
+    log("released at 0:", tool.panel.info.text())
+    assert doc.UndoCount == undo_s and set(o.Name for o in doc.Objects) == names
+    distancebox.save_grid(False, 1.0)
+
     log("\n=== Esc during a drag cancels it ===")
     names = set(o.Name for o in doc.Objects)
     undo1 = doc.UndoCount

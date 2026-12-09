@@ -156,10 +156,14 @@ def _near(p, points, tol=1e-6):
 class _Snapper:
     """Finds what a drag snaps to: see the module docstring."""
 
-    def __init__(self, tool, obj):
+    def __init__(self, tool, obj, target):
         self.tool = tool
         self.view = tool.view
-        self.obj = obj
+        # The dragged feature comes and goes during a drag (none at 0), and
+        # a loose solid gets a new wrapper Body each time; the source and
+        # its own Body (if it was in one) stay.
+        self.source = target.base
+        self.source_body = target.base.getParentGeoFeatureGroup()
         self.body = obj.getParentGeoFeatureGroup()
         self.found = upto.distance_function(obj)
         # The dragged object's shape before this push/pull, in global
@@ -171,7 +175,10 @@ class _Snapper:
         self.base_points = [v.Point for v in base.Vertexes] if base is not None else []
 
     def _own(self, top):
-        return top is self.obj or (self.body is not None and top is self.body)
+        obj = self.tool.drag_obj
+        if obj is not None and (top is obj or top is obj.getParentGeoFeatureGroup()):
+            return True
+        return top is self.source or (self.source_body is not None and top is self.source_body)
 
     def _static(self, shape):
         """True if shape (part of the dragged object) doesn't move with the
@@ -302,7 +309,8 @@ class PushPullTool:
         self.doc = doc
         self.view = FreeCADGui.getDocument(doc.Name).ActiveView
         self.press = None       # (pos, target) of a press on a face
-        self.drag = None        # (obj, target, screen axis, origin) while dragging
+        self.drag = None        # (target, screen axis, origin) while dragging
+        self.drag_obj = None    # the dragged feature; None while at 0
         self.popup = None
         self._pending = None    # latest drag distance not yet applied
         self.last_global_pos = None
@@ -422,8 +430,9 @@ class PushPullTool:
         n = target.normal
         axis = self._screen_axis(p, n)
         self.ppm = (axis[0] ** 2 + axis[1] ** 2) ** 0.5
-        self.drag = (obj, target, axis, press_pos)
-        self.snapper = _Snapper(self, obj)
+        self.drag = (target, axis, press_pos)
+        self.drag_obj = obj
+        self.snapper = _Snapper(self, obj, target)
 
     def _screen_axis(self, p, n):
         """Pixels per mm along n at p, as a screen vector. Viewport points
@@ -455,7 +464,7 @@ class PushPullTool:
         return raw, None
 
     def _raw_distance(self, pos):
-        _, _, axis, origin = self.drag
+        _, axis, origin = self.drag
         dx, dy = pos[0] - origin[0], pos[1] - origin[1]
         len2 = axis[0] ** 2 + axis[1] ** 2
         if len2 < MIN_PIXELS_PER_MM ** 2:
@@ -476,7 +485,7 @@ class PushPullTool:
 
     def _side_pixels_per_mm(self):
         """Screen pixels per mm sideways at the dragged point."""
-        _, target, _, _ = self.drag
+        target = self.drag[0]
         v = self.view
         side = v.getViewDirection().cross(target.normal)
         if side.Length < 1e-9:
@@ -489,26 +498,53 @@ class PushPullTool:
     def _apply_pending(self):
         if self.drag is None or self._pending is None:
             return
-        obj = self.drag[0]
         pos, self._pending = self._pending, None
         d, snap = self._drag_distance(pos)
         self.last_snap = snap
-        if obj.Distance.Value != d:
-            obj.Distance = d
-            self.doc.recompute()
+        obj = self._set_drag_distance(d)
         _highlight(snap)
         text = f"Push/Pull: {d:.2f} mm"
         if snap is not None:
             text += f", flush with {snap.label}"
-        if feature_error(obj):
+        if obj is not None and feature_error(obj):
             text += f"  ({feature_error(obj)})"
         self.message(text)
 
+    def _set_drag_distance(self, d):
+        """Show the drag at distance d. At 0 there is no feature: a zero
+        push/pull is an error, and an invalid feature keeps showing its last
+        good shape, so the face jumped to the creation distance whenever a
+        drag rounded to 0 (David saw it at the start of every drag with Snap
+        to grid on; measured: the first 18 px of a drag on a 1 mm grid).
+        Leaving 0 creates the feature again."""
+        obj = self.drag_obj
+        if abs(d) < 1e-9:
+            if obj is not None:
+                self.drag_obj = None
+                self.doc.abortTransaction()
+                self.doc.recompute()
+            return None
+        if obj is None:
+            obj, error = self._create(self.drag[0], d)
+            if obj is None:
+                self.message(f"Push/Pull: {error}")
+                return None
+            self.drag_obj = obj
+        elif obj.Distance.Value != d:
+            obj.Distance = d
+            self.doc.recompute()
+        return obj
+
     def _end_drag(self, apply):
-        obj = self.drag[0]
+        obj = self.drag_obj
         self.drag = None
+        self.drag_obj = None
         snap, self.last_snap = self.last_snap, None
         _highlight(None)
+        if obj is None:
+            # Released (or cancelled) at 0: nothing was made.
+            self.message("Push/Pull: nothing changed.")
+            return
         error = feature_error(obj) if apply else "cancelled"
         if apply and not error:
             self.doc.commitTransaction()

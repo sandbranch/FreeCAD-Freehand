@@ -288,6 +288,8 @@ David tried the drag mode in his FreeCAD: "clicking and dragging works!!", but "
 
 Not done: inference lines and points (midpoints, axes, "on face" along the drag), and an on-canvas distance readout.
 
+**Follow-up the same day: the face jumped at the start of a drag with Snap to grid on.** David saw it at once. Measured: on a 1 mm grid the first 18 px of a drag round to 0, a zero push/pull is an error, and an invalid feature keeps showing its last good shape, which was the 5 mm it was created with. So the face jumped up 5 mm, then dropped to 1 mm at the first grid line. Fixed like the popup: while a drag sits at 0 there is no feature (the transaction is aborted), and leaving 0 creates it again; releasing at 0 changes nothing. The snapper's "own object" test follows the feature as it comes and goes (a loose solid gets a new wrapper Body each time). Regression test in `gui_drag_test.py`.
+
 ## Installed in David's FreeCAD (2026-12-09)
 Freehand is installed as a symbolic link: `~/.var/app/org.freecad.FreeCAD/data/FreeCAD/v26-3/Mod/Freehand -> /home/david/store/code/sandbranch/FreeCAD-Freehand`, so FreeCAD loads it at startup, always from the working copy (restart FreeCAD to pick up changes). The `LoadFreehandDev` macro was removed.
 
