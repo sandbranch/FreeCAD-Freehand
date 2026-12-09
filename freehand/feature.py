@@ -19,6 +19,33 @@ import Part
 from freehand.curved import curved_push_pull, is_supported_curved
 
 
+# View properties that make up how a solid looks. Not DiffuseColor (one
+# colour per face): a push/pull changes the faces, so per-face colours
+# would no longer line up.
+_LOOK = ("ShapeAppearance", "Transparency", "LineColor", "PointColor")
+
+
+def copy_look(src, dst):
+    """Give dst the appearance of src (both document objects), so a solid
+    keeps its colour when it is wrapped into a Body and when it is pushed
+    or pulled. A new Body, its base feature and every new feature otherwise
+    start in FreeCAD's default grey (David saw coloured boxes turn grey on
+    their first push/pull). GUI only; does nothing headless."""
+    if not FreeCAD.GuiUp or src is None or dst is None:
+        return
+    s, d = getattr(src, "ViewObject", None), getattr(dst, "ViewObject", None)
+    if s is None or d is None:
+        return
+    for prop in _LOOK:
+        if hasattr(s, prop) and hasattr(d, prop):
+            try:
+                setattr(d, prop, getattr(s, prop))
+            except Exception:
+                pass
+    if not hasattr(s, "ShapeAppearance") and hasattr(s, "ShapeColor") and hasattr(d, "ShapeColor"):
+        d.ShapeColor = s.ShapeColor
+
+
 def _body_and_base_object(base_feature):
     """Return (body, base_object, to_local) to chain a new PushPull feature
     onto. to_local is the Placement that maps a face taken from
@@ -60,6 +87,8 @@ def _body_and_base_object(base_feature):
     # "migrate to PartDesign body" behavior.
     if FreeCAD.GuiUp:
         base_feature.ViewObject.Visibility = False
+    copy_look(base_feature, body)
+    copy_look(base_feature, body.Tip)
     return body, body.Tip, base_feature.Placement.inverse()
 
 
@@ -339,4 +368,5 @@ def make_push_pull(doc, base_feature, face, distance):
     PushPullFeature(obj, base_object, face, distance)
     if FreeCAD.GuiUp:
         ViewProviderPushPullFeature(obj.ViewObject)
+        copy_look(base_object, obj)
     return obj

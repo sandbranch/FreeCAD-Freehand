@@ -59,6 +59,12 @@ try:
     box.Height = 10
     doc.recompute()
     Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    ORANGE = (0.95, 0.65, 0.3, 1.0)
+    box.ViewObject.ShapeColor = ORANGE
+
+    def colour(obj):
+        c = obj.ViewObject.ShapeColor
+        return tuple(round(x, 3) for x in c[:3])
 
     log("\n=== IsActive(): no selection starts the drag mode, so it is enabled ===")
     Gui.Selection.clearSelection()
@@ -111,6 +117,14 @@ try:
     assert abs(pp_shape.Volume - 1500) < 1e-6
     assert pp.TypeId == "PartDesign::FeaturePython"
 
+    log("\n=== The wrapped solid keeps its colour (Body, base feature, PushPull) ===")
+    body = pp.getParentGeoFeatureGroup()
+    want = tuple(round(x, 3) for x in ORANGE[:3])
+    log("source", colour(box), "Body", colour(body), "BaseFeature", colour(body.Group[0]),
+        "PushPull", colour(pp))
+    assert colour(body) == want and colour(body.Group[0]) == want and colour(pp) == want
+    assert box.ViewObject.Visibility is False
+
     log("\n=== IsActive(): re-check after the first op, chaining a second push-pull ===")
     Gui.Selection.clearSelection()
     face2 = top_face_name(pp_shape)
@@ -130,6 +144,8 @@ try:
     log("pp2:", pp2.Name, "vol:", pp2_shape.Volume, "(expect 1200 = 10*10*12, i.e. height 10+5-3=12)")
     assert abs(pp2_shape.Volume - 1200) < 1e-6
     assert pp2.getParentGeoFeatureGroup() is pp.getParentGeoFeatureGroup(), "should reuse the same Body"
+    log("pp2 colour", colour(pp2), "(expect the colour of the feature it builds on)")
+    assert colour(pp2) == want
 
     log("\nAll assertions passed.")
 except Exception:
