@@ -22,11 +22,15 @@ from freehand.placement import global_placement
 FLAT_TOL = 1e-6
 
 
-def distance_function(obj):
+def distance_function(obj, root=None, sub=None):
     """(f, kind): f maps a point in global coordinates to the distance that
     puts obj's target face through it; kind is the target surface type.
     None if the target face can no longer be found. obj may also be a
-    primitive edit (freehand/primitive.py), which knows its own."""
+    primitive edit (freehand/primitive.py), which knows its own.
+
+    root and sub: a click's top-level object and sub-path, so a feature
+    seen through a Link is measured where that copy is; else the click
+    the feature was made with (Proxy.click), else its Body's own place."""
     if hasattr(obj, "distance_function"):
         return obj.distance_function()
     base_shape, face = _base_and_target(obj)
@@ -41,9 +45,23 @@ def distance_function(obj):
     else:
         local = distance_to_point_function(base_shape, face)
     body = obj.getParentGeoFeatureGroup()
+    if root is None:
+        root, sub = getattr(getattr(obj, "Proxy", None), "click", (None, None))
+        if root is not None and getattr(root, "Document", None) is None:
+            root, sub = None, None      # the clicked object was deleted
+    if root is not None and body is not None:
+        try:
+            frame = global_placement(body, root, sub)
+        except Exception:
+            frame = global_placement(body)
+        return _in_frame(local, frame.inverse()), kind
     to_local = global_placement(body).inverse() if body is not None \
         else FreeCAD.Placement()
     return (lambda q: local(to_local.multVec(q))), kind
+
+
+def _in_frame(local, to_local):
+    return lambda q: local(to_local.multVec(q))
 
 
 def sample_points(shape):

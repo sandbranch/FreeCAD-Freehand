@@ -52,7 +52,7 @@ from PySide import QtCore, QtGui
 from freehand import distancebox, upto
 from freehand.curved import is_supported_curved
 from freehand.distancebox import DistanceBox, feature_error
-from freehand.feature import make_push_pull
+from freehand.feature import push_pull_clicked
 from freehand.placement import global_placement
 from freehand.primitive import edit_for
 
@@ -112,12 +112,17 @@ def continued_feature(target):
     feature rather than piling up a new one per drag (David, 2026-12-09,
     with a tree of 30 PushPulls after some dragging)."""
     obj = target.base
+    if obj is not None and obj.TypeId == "App::Link":
+        # A copy through a Link: its Body's newest feature (see
+        # feature.push_pull_clicked).
+        linked = obj.getLinkedObject(True)
+        obj = linked.Tip if linked.TypeId == "PartDesign::Body" else linked
     if target.gface is None or type(getattr(obj, "Proxy", None)).__name__ != "PushPullFeature":
         return None
     body = obj.getParentGeoFeatureGroup()
     if body is None or body.Tip is not obj or feature_error(obj):
         return None
-    found = upto.distance_function(obj)
+    found = upto.distance_function(obj, target.top, target.sub)
     points = upto.sample_points(target.gface)
     if found is None or not points:
         return None
@@ -205,7 +210,7 @@ class _Snapper:
         self.source = target.base
         self.source_body = target.base.getParentGeoFeatureGroup()
         self.body = obj.getParentGeoFeatureGroup()
-        self.found = upto.distance_function(obj)
+        self.found = upto.distance_function(obj, target.top, target.sub)
         # The dragged object's shape before this push/pull, in global
         # coordinates: its geometry that is still there is not moving.
         if hasattr(obj, "base_global"):
@@ -213,15 +218,31 @@ class _Snapper:
         else:
             base = obj.BaseFeature.Shape.copy() if obj.BaseFeature is not None else None
         if base is not None and self.body is not None and not hasattr(obj, "base_global"):
-            base.Placement = global_placement(self.body).multiply(base.Placement)
+            try:
+                frame = global_placement(self.body, target.top, target.sub)
+            except Exception:
+                frame = global_placement(self.body)
+            base.Placement = frame.multiply(base.Placement)
         self.base = base
         self.base_points = [v.Point for v in base.Vertexes] if base is not None else []
 
     def _own(self, top):
+        """True if top is the dragged object, or shows it: a Link copy of it
+        moves with the drag too (every copy follows, see
+        feature.push_pull_clicked). Measured before this: a drag on a Link
+        copy snapped to that copy's own moving face and never moved."""
+        tops = [top]
+        if top.TypeId == "App::Link" or hasattr(top, "getLinkedObject"):
+            linked = top.getLinkedObject(True)
+            if linked is not None and linked is not top:
+                tops.append(linked)
         obj = self.tool.drag_obj
-        if obj is not None and (top is obj or top is obj.getParentGeoFeatureGroup()):
-            return True
-        return top is self.source or (self.source_body is not None and top is self.source_body)
+        own = [self.source, self.source_body]
+        if obj is not None:
+            own += [obj, obj.getParentGeoFeatureGroup()]
+            if hasattr(obj, "target"):      # a primitive edit
+                own.append(obj.target)
+        return any(t is o for t in tops for o in own if o is not None)
 
     def _static(self, shape):
         """True if shape (part of the dragged object) doesn't move with the
@@ -513,7 +534,8 @@ class PushPullTool(ViewTool):
             self.doc.recompute()
             return edit, None
         try:
-            obj = make_push_pull(self.doc, target.base, target.face, distance)
+            obj = push_pull_clicked(self.doc, target.base, target.face, distance,
+                                    target.gface, target.top, target.sub)
             self.doc.recompute()
         except ValueError as e:
             self.doc.abortTransaction()

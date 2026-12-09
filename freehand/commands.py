@@ -7,7 +7,7 @@ import FreeCADGui
 import Part
 
 from freehand.curved import is_supported_curved
-from freehand.feature import make_push_pull
+from freehand.feature import push_pull_clicked
 from freehand.primitive import edit_for
 
 # Distance the task panel opens with for a new Push/Pull, in mm.
@@ -78,7 +78,9 @@ class PushPullFaceCommand:
         # aborts it on Cancel (freehand/taskpanel.py).
         doc.openTransaction("Push/Pull")
         try:
-            obj = make_push_pull(doc, base_feature, face, DEFAULT_DISTANCE)
+            obj = push_pull_clicked(doc, base_feature, face, DEFAULT_DISTANCE, gface,
+                                    raw[0].Object if raw else None,
+                                    raw[0].SubElementNames[0] if raw else None)
             doc.recompute()
         except ValueError as e:
             doc.abortTransaction()

@@ -371,3 +371,51 @@ def make_push_pull(doc, base_feature, face, distance):
         ViewProviderPushPullFeature(obj.ViewObject)
         copy_look(base_object, obj)
     return obj
+
+
+def push_pull_clicked(doc, base, face, distance, gface=None, top=None, sub=None):
+    """make_push_pull for a face as clicked: base and face as the resolved
+    selection gives them, gface the face in global coordinates, top and sub
+    the click's top-level object and sub-path.
+
+    A click on a Link selects the Link itself. Freehand then pushes what
+    the Link points to, so every copy follows (as Links do, and as
+    SketchUp's components do): a linked Body gets the new feature; any
+    other linked solid is wrapped into a Body as usual, and every Link
+    that pointed at it is pointed at that Body. Measured before this
+    (CLAUDE.md "Links"): the Link itself was wrapped into a new Body and
+    hidden, so the clicked copy became independent, the original and the
+    other copies stayed as they were, and the new Body depended on a
+    hidden Link. The click path is kept on the feature (Proxy.click, for
+    this session) so Up to and snapping measure from the clicked copy."""
+    if base is None or base.TypeId != "App::Link" or gface is None:
+        obj = make_push_pull(doc, base, face, distance)
+        _remember_click(obj, top, sub)
+        return obj
+    linked = base.getLinkedObject(True)
+    # The face in the linked object's own (unplaced) frame, read through
+    # the copy that was clicked.
+    local = gface.transformed(global_placement(linked, top, sub).inverse().toMatrix())
+    body = linked if linked.TypeId == "PartDesign::Body" else None
+    if body is None:
+        parent = linked.getParentGeoFeatureGroup()
+        if parent is not None and parent.TypeId == "PartDesign::Body":
+            body = parent
+    if body is not None:
+        if body.Tip is None:
+            raise ValueError("The linked Body has no features to push or pull.")
+        obj = make_push_pull(doc, body.Tip, local, distance)
+    else:
+        links = [o for o in linked.InList
+                 if o.TypeId == "App::Link" and o.getLinkedObject(False) is linked]
+        obj = make_push_pull(doc, linked, local.transformed(linked.Placement.toMatrix()), distance)
+        new_body = obj.getParentGeoFeatureGroup()
+        for link in links:
+            link.LinkedObject = new_body
+    _remember_click(obj, top, sub)
+    return obj
+
+
+def _remember_click(obj, top, sub):
+    if top is not None and getattr(obj, "Proxy", None) is not None:
+        obj.Proxy.click = (top, sub)
