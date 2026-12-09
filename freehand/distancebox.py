@@ -76,7 +76,10 @@ def snap_value(value, grid):
 def feature_error(obj):
     """Why a Push/Pull feature is currently invalid, or '' if it is fine.
     A distance of 0 is valid (the shape passes through); the task panel
-    refuses it on its own, as a Push/Pull that does nothing."""
+    refuses it on its own, as a Push/Pull that does nothing. A primitive
+    edit (freehand/primitive.py) says itself."""
+    if hasattr(obj, "edit_error"):
+        return obj.edit_error()
     if "Invalid" in obj.State or not obj.Shape.Faces:
         text = ""
         try:

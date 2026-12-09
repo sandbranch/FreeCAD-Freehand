@@ -73,6 +73,8 @@ try:
     cyl.Radius, cyl.Height = 3, 6
     cyl.Placement.Base = V(25, 0, 0)
     doc.recompute()
+    # Not primitives: these test the Body path (primitives: further down).
+    box, cyl = pd.as_shape(box), pd.as_shape(cyl)
     view = Gui.ActiveDocument.ActiveView
     view.viewIsometric()
     view.fitAll()
@@ -478,6 +480,7 @@ try:
     W.Length, W.Width, W.Height = 8, 2, 10
     W.Placement.Base = V(-20, -8, 0)
     sdoc.recompute()
+    A, B = pd.as_shape(A), pd.as_shape(B)
     sview = Gui.ActiveDocument.ActiveView
     pump(50)  # let the new document's 3D view get its real size first
     sview.viewIsometric()

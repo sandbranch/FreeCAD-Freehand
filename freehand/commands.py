@@ -8,6 +8,7 @@ import Part
 
 from freehand.curved import is_supported_curved
 from freehand.feature import make_push_pull
+from freehand.primitive import edit_for
 
 # Distance the task panel opens with for a new Push/Pull, in mm.
 DEFAULT_DISTANCE = 5.0
@@ -55,6 +56,21 @@ class PushPullFaceCommand:
         base_feature = sel.Object
         face = sel.SubObjects[0]
         doc = base_feature.Document
+
+        # A plain Box or Cylinder: change its own dimension, no Body
+        # (freehand/primitive.py). The face in global coordinates comes
+        # from the unresolved selection, which carries every placement.
+        raw = FreeCADGui.Selection.getSelectionEx("", 0)
+        gface = raw[0].Object.getSubObject(raw[0].SubElementNames[0]) if raw else None
+        edit = edit_for(base_feature, gface) if isinstance(gface, Part.Face) else None
+        if edit is not None:
+            from freehand.taskpanel import PushPullTaskPanel
+            doc.openTransaction("Push/Pull")
+            edit.Distance = DEFAULT_DISTANCE
+            doc.recompute()
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Control.showDialog(PushPullTaskPanel(edit, is_new=True))
+            return
 
         # One undo step for the whole create session, including wrapping a
         # loose solid into a new Body. The task panel commits it on OK and

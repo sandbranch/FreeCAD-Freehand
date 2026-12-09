@@ -135,3 +135,19 @@ def push_pull(doc_name, obj_name, sub, value):
     press_ok()
     assert active_panel() is None, "OK did not close the panel: " + repr(
         Gui.Control.activeDialog())
+
+
+def as_shape(obj):
+    """Replace a recomputed Part::Box / Part::Cylinder with a plain
+    Part::Feature of the same name and shape (placement included). A
+    push/pull on a plain primitive edits the primitive itself
+    (freehand/primitive.py); tests of the Body path use this to push a
+    solid that isn't one."""
+    doc = obj.Document
+    name = obj.Name
+    shape = obj.Shape.copy()
+    doc.removeObject(name)
+    new = doc.addObject("Part::Feature", name)
+    new.Shape = shape
+    doc.recompute()
+    return new

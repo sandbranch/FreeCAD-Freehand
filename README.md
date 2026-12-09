@@ -20,7 +20,8 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 - **Up to:** with the panel open, click a vertex, an edge or a face anywhere in the model and the distance is set so the face passes through it. A flat face goes flush with a vertex or anything parallel; a round face (hole, boss, cone, sphere, torus) takes its new radius from a vertex or anything coaxial, such as a circle or another cylinder.
 - **Snap to grid:** tick it in the panel and the scroll wheel, arrow keys and spin arrows step the distance from grid line to grid line (7.3 steps up to 10 on a 5 mm grid). Typed values and Up to picks stay exact. The grid step starts from Draft's grid spacing and is remembered.
 - Each push/pull is one undo step, and double-clicking it in the tree reopens the panel to change the distance, like a Pad or Pocket.
-- The result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
+- **Plain boxes and cylinders stay plain.** Pushing a face of a `Part::Box` or `Part::Cylinder` changes the object's own dimension: the top changes Height, a side Length or Width, a cylinder's round side its Radius. A face on the bottom or the -X / -Y side also moves the object, so the opposite face stays put. No Body, no copies, nothing hidden; the dimension stays editable in the object's properties. A dimension bound to an expression, or a face that isn't one of these (the cut face of a half cylinder), uses the Body path below.
+- On any other solid the result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
 
 ## What it deliberately doesn't do (yet)
 

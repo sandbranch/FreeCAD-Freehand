@@ -208,7 +208,8 @@ class PushPullTaskPanel:
             return False
         self.doc.commitTransaction()
         self._close()
-        FreeCADGui.ActiveDocument.resetEdit()
+        if FreeCADGui.ActiveDocument.getInEdit() is not None:
+            FreeCADGui.ActiveDocument.resetEdit()
         return True
 
     def reject(self):

@@ -133,6 +133,7 @@ try:
     cyl.Height = 12
     cyl.Placement = App.Placement(V(-25, 10, 0), App.Rotation(V(1, 0, 0), 30))
     doc.recompute()
+    cyl = pd.as_shape(cyl)   # the Body path; a plain cylinder edits its Radius
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, cyl.Name, face_name(cyl, Part.Cylinder))
     assert Gui.isCommandActive("Freehand_PushPull") is True
@@ -210,6 +211,7 @@ try:
     boss.Radius, boss.Height = 4, 10
     boss.Placement = App.Placement(V(5, 5, 0), App.Rotation(V(1, 0, 0), 30))
     doc2.recompute()
+    boss = pd.as_shape(boss)
     ax = boss.Placement.Rotation.multVec(V(0, 0, 1))
     side = boss.Placement.Rotation.multVec(V(1, 0, 0))
     pt = boss.Placement.Base + ax * 5 + side * 7

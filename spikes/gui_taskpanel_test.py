@@ -64,6 +64,7 @@ try:
     box = doc.addObject("Part::Box", "Box")
     box.Length = box.Width = box.Height = 10
     doc.recompute()
+    box = pd.as_shape(box)   # the Body path; primitives: gui_primitive_test.py
     doc.UndoMode = 1
     base_objects = set(o.Name for o in doc.Objects)
     undo_before = doc.UndoCount
@@ -190,6 +191,7 @@ try:
     b.Height = 25
     b.Placement = App.Placement(App.Vector(20, 0, 3), App.Rotation())
     doc2.recompute()
+    a = pd.as_shape(a)
 
     def face_where(obj, pred):
         for i, f in enumerate(obj.Shape.Faces):
@@ -272,6 +274,7 @@ try:
     d.Length = d.Width = d.Height = 10
     d.Placement = App.Placement(App.Vector(0, 40, 5), App.Rotation(App.Vector(1, 0, 0), 90))
     doc2.recompute()
+    d = pd.as_shape(d)
     d_face = face_where(d, lambda f: f.normalAt(0, 0).y < -0.99)
     d_y = d.Shape.getElement(d_face).Vertexes[0].Point.y
     log("D's -y face sits at y =", d_y)
@@ -305,6 +308,7 @@ try:
     g = doc3.addObject("Part::Box", "G")
     g.Length = g.Width = g.Height = 10
     doc3.recompute()
+    g = pd.as_shape(g)
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc3.Name, g.Name, top_face(g))
     Gui.runCommand("Freehand_PushPull")

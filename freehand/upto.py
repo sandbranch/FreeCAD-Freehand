@@ -24,7 +24,10 @@ FLAT_TOL = 1e-6
 def distance_function(obj):
     """(f, kind): f maps a point in global coordinates to the distance that
     puts obj's target face through it; kind is the target surface type.
-    None if the target face can no longer be found."""
+    None if the target face can no longer be found. obj may also be a
+    primitive edit (freehand/primitive.py), which knows its own."""
+    if hasattr(obj, "distance_function"):
+        return obj.distance_function()
     base_shape, face = _base_and_target(obj)
     if face is None:
         return None

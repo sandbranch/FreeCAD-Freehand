@@ -58,6 +58,7 @@ try:
     box.Width = 10
     box.Height = 10
     doc.recompute()
+    box = pd.as_shape(box)   # the Body path; primitives: gui_primitive_test.py
     Gui.ActiveDocument = Gui.getDocument(doc.Name)
     ORANGE = (0.95, 0.65, 0.3, 1.0)
     box.ViewObject.ShapeColor = ORANGE
