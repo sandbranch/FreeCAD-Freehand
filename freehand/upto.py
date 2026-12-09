@@ -15,6 +15,7 @@ import Part
 
 from freehand.curved import _domain_samples, distance_to_point_function
 from freehand.feature import _base_and_target
+from freehand.placement import global_placement
 
 # A picked edge or face gives one distance when all its sample points agree
 # to within this (mm).
@@ -40,7 +41,7 @@ def distance_function(obj):
     else:
         local = distance_to_point_function(base_shape, face)
     body = obj.getParentGeoFeatureGroup()
-    to_local = body.getGlobalPlacement().inverse() if body is not None \
+    to_local = global_placement(body).inverse() if body is not None \
         else FreeCAD.Placement()
     return (lambda q: local(to_local.multVec(q))), kind
 

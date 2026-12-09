@@ -17,6 +17,7 @@ import FreeCAD
 import Part
 
 from freehand.curved import curved_push_pull, is_supported_curved
+from freehand.placement import global_placement
 
 
 # View properties that make up how a solid looks. Not DiffuseColor (one
@@ -76,7 +77,7 @@ def _body_and_base_object(base_feature):
     if body is not None and body.TypeId == "PartDesign::Body":
         return body, body.Tip, FreeCAD.Placement()
     body = doc.addObject("PartDesign::Body", "Body")
-    body.Placement = base_feature.getGlobalPlacement()
+    body.Placement = global_placement(base_feature)
     body.BaseFeature = base_feature
     doc.recompute()
     # base_feature itself is not a Body.Group member (it's referenced via

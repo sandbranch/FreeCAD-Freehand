@@ -62,7 +62,8 @@ class PushPullFaceCommand:
         # from the unresolved selection, which carries every placement.
         raw = FreeCADGui.Selection.getSelectionEx("", 0)
         gface = raw[0].Object.getSubObject(raw[0].SubElementNames[0]) if raw else None
-        edit = edit_for(base_feature, gface) if isinstance(gface, Part.Face) else None
+        edit = edit_for(base_feature, gface, raw[0].Object, raw[0].SubElementNames[0]) \
+            if isinstance(gface, Part.Face) else None
         if edit is not None:
             from freehand.taskpanel import PushPullTaskPanel
             doc.openTransaction("Push/Pull")

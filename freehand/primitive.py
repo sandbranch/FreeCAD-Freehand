@@ -40,6 +40,7 @@ import FreeCAD
 import Part
 
 from freehand.curved import distance_to_point_function
+from freehand.placement import global_placement
 
 V = FreeCAD.Vector
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -162,17 +163,22 @@ _PLANS = {
 }
 
 
-def edit_for(obj, gface):
+def edit_for(obj, gface, root=None, sub=None):
     """A PrimitiveEdit for pushing gface (in global coordinates) of obj, or
     None if obj isn't a plain primitive or the face doesn't map onto its
-    dimensions."""
+    dimensions. root and sub: the click's top-level object and sub-path, so
+    a Link's copy is placed where it was clicked (freehand/placement.py)."""
+    if obj is not None and hasattr(obj, "getLinkedObject"):
+        # A click on a Link selects the Link itself; edit what it points to
+        # (every copy follows, as Links do), placed along the click's path.
+        obj = obj.getLinkedObject(True)
     plan_for = _PLANS.get(getattr(obj, "TypeId", None))
     if plan_for is None or gface is None:
         return None
     parent = obj.getParentGeoFeatureGroup()
     if parent is not None and parent.TypeId == "PartDesign::Body":
         return None
-    gp = obj.getGlobalPlacement()
+    gp = global_placement(obj, root, sub)
     plan = plan_for(obj, gface.transformed(gp.inverse().toMatrix()))
     if plan is None:
         return None
@@ -181,7 +187,7 @@ def edit_for(obj, gface):
             (_shifts(plan) and _has_expression(obj, "Placement")):
         # A bound value would be overwritten on the next recompute.
         return None
-    return PrimitiveEdit(obj, plan, gface)
+    return PrimitiveEdit(obj, plan, gface, gp)
 
 
 def _shifts(plan):
@@ -192,12 +198,11 @@ def _shifts(plan):
 
 
 class PrimitiveEdit:
-    def __init__(self, obj, plan, gface):
+    def __init__(self, obj, plan, gface, gp):
         self.target = obj
         self.Document = obj.Document
         self.plan = plan
         self.start_base = V(obj.Placement.Base)
-        gp = obj.getGlobalPlacement()
         self.global_placement = gp
         base = obj.Shape.copy()
         base.Placement = gp

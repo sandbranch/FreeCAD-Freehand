@@ -19,6 +19,7 @@ import Part  # noqa: E402
 
 from freehand.feature import make_push_pull  # noqa: E402
 from freehand.primitive import edit_for  # noqa: E402
+from freehand.placement import global_placement  # noqa: E402
 
 V = App.Vector
 doc = App.newDocument("PrimitiveHeadless")
@@ -42,7 +43,7 @@ def via_body(obj, face_index, d):
     pp = make_push_pull(doc, loose, loose.Shape.Faces[face_index], d)
     doc.recompute()
     s = pp.Shape.copy()
-    s.Placement = pp.getParentGeoFeatureGroup().getGlobalPlacement().multiply(s.Placement)
+    s.Placement = global_placement(pp.getParentGeoFeatureGroup()).multiply(s.Placement)
     ok = pp.Shape.isValid() and "Invalid" not in pp.State and len(pp.Shape.Solids) == 1
     names = [o.Name for o in doc.Objects
              if o.Name.startswith(("Body", "PushPull", "BaseFeature", "Loose", "Origin"))

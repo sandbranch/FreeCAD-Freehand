@@ -181,6 +181,7 @@ try:
 
     log("\n=== Up to on round faces: pick a point or anything coaxial ===")
     from freehand.taskpanel import active_panel
+    from freehand.placement import global_placement
     doc2 = App.newDocument("UpToCurved")
     Gui.ActiveDocument = Gui.getDocument(doc2.Name)
 
@@ -200,7 +201,7 @@ try:
     def on_surface(pp, cls, p):
         """Distance from global point p to the nearest face of type cls of
         pp's result (0 when the moved face passes through p)."""
-        pl = pp.getParentGeoFeatureGroup().getGlobalPlacement()
+        pl = global_placement(pp.getParentGeoFeatureGroup())
         q = Part.Vertex(pl.inverse().multVec(p))
         shape = pp.Shape
         return min(f.distToShape(q)[0] for f in shape.Faces if isinstance(f.Surface, cls))

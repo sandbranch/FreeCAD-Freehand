@@ -25,6 +25,7 @@ import Part
 import Sketcher
 
 from freehand.feature import make_push_pull
+from freehand.placement import global_placement
 
 V = App.Vector
 PI = math.pi
@@ -99,7 +100,7 @@ sk2.AttachmentSupport = (pad, [top_name])
 sk2.MapMode = "FlatFace"
 doc2.recompute()
 # circle centred at global (20, 15), radius 4, in the sketch's own frame
-centre_local = sk2.getGlobalPlacement().inverse().multVec(V(20, 15, 8))
+centre_local = global_placement(sk2).inverse().multVec(V(20, 15, 8))
 sk2.addGeometry(Part.Circle(V(centre_local.x, centre_local.y, 0), V(0, 0, 1), 4))
 pocket = b2.newObject("PartDesign::Pocket", "Pocket")
 pocket.Profile = sk2

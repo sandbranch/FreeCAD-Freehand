@@ -40,6 +40,7 @@ try:
     import panel_driver as pd
     from freehand import distancebox
     from freehand.tool import active_tool
+    from freehand.placement import global_placement
 
     V = App.Vector
 
@@ -259,12 +260,12 @@ try:
 
     def global_shape():
         s = r.Shape.copy()
-        s.Placement = r.getGlobalPlacement()
+        s.Placement = global_placement(r)
         return s
     g0 = global_shape()
     # Local -z (Height, the shifting side) and the face opposite it.
     for i, f in enumerate(g0.Faces):
-        local_n = r.getGlobalPlacement().Rotation.inverted().multVec(f.normalAt(0, 0))
+        local_n = global_placement(r).Rotation.inverted().multVec(f.normalAt(0, 0))
         if local_n.z < -0.99:
             neg, neg_n = f"Face{i + 1}", f.normalAt(0, 0)
         if local_n.z > 0.99:
@@ -324,6 +325,36 @@ try:
     assert close(cone.Height.Value, 6)
     assert close(ball.Radius.Value, 8) and close(ring.Radius2.Value, 3) and close(ring.Radius1.Value, 10)
     assert sorted(o.Name for o in doc.Objects) == before, "no Body or feature added"
+
+    log("\n=== through a Link: the clicked copy's placement is used ===")
+    # A Link to a 10x6x4 box, rotated 90 degrees about X and moved: the
+    # box's local top (Height) faces global -y on the Link. Placed from the
+    # box's own parents instead of the click path, the face would be read
+    # in the wrong frame and the wrong dimension would change.
+    src = doc.addObject("Part::Box", "LinkedBox")
+    src.Length, src.Width, src.Height = 10, 6, 4
+    src.Placement.Base = V(0, 150, 0)
+    link = doc.addObject("App::Link", "BoxLink")
+    link.LinkedObject = src
+    link.Placement = App.Placement(V(60, 150, 0), App.Rotation(V(1, 0, 0), 90))
+    doc.recompute()
+    lshape = link.getSubObject("")
+    lface = [f"Face{i + 1}" for i, f in enumerate(lshape.Faces) if f.normalAt(0, 0).y < -0.99][0]
+    y0 = lshape.getElement(lface).CenterOfMass.y
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, link.Name, lface)
+    Gui.runCommand("Freehand_PushPull")
+    pump()
+    pd.type_distance(3.0)
+    pd.press_ok()
+    pump()
+    y1 = link.getSubObject("").getElement(lface).CenterOfMass.y
+    log("linked box", src.Length.Value, src.Width.Value, src.Height.Value,
+        "| link face y", y0, "->", y1)
+    assert (src.Length.Value, src.Width.Value, src.Height.Value) == (10, 6, 7)
+    assert close(y1 - y0, -3), "the clicked face moves 3 mm along its own normal"
+    assert not [o for o in doc.Objects if o.Name.startswith("PushPull") and o.InList and
+                o.InList[0].BaseFeature in (src, link)]
 
     log("\n=== not editable as a primitive: the Body path ===")
     e = doc.addObject("Part::Box", "Bound")

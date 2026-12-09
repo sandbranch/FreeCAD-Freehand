@@ -53,6 +53,7 @@ from freehand import distancebox, upto
 from freehand.curved import is_supported_curved
 from freehand.distancebox import DistanceBox, feature_error
 from freehand.feature import make_push_pull
+from freehand.placement import global_placement
 from freehand.primitive import edit_for
 
 # Distance a drag's feature is created with before the first move, in mm
@@ -99,6 +100,8 @@ class _Target:
         self.point = point      # global
         self.normal = normal    # global, unit, pointing out of the material
         self.gface = gface      # the face in global coordinates
+        self.top = None         # the clicked top-level object and the
+        self.sub = None         # sub-path below it, when known
 
 
 def continued_feature(target):
@@ -161,7 +164,9 @@ def target_at(view, pos):
     eps = max(1e-3, solid.BoundBox.DiagonalLength * 1e-5)
     if solid.isInside(point + normal * eps, 0.0, False):
         normal = -normal
-    return _Target(base, face, point, normal, gface)
+    target = _Target(base, face, point, normal, gface)
+    target.top, target.sub = top, sub     # the click's path (placement.py)
+    return target
 
 
 class _Snap:
@@ -208,7 +213,7 @@ class _Snapper:
         else:
             base = obj.BaseFeature.Shape.copy() if obj.BaseFeature is not None else None
         if base is not None and self.body is not None and not hasattr(obj, "base_global"):
-            base.Placement = self.body.getGlobalPlacement().multiply(base.Placement)
+            base.Placement = global_placement(self.body).multiply(base.Placement)
         self.base = base
         self.base_points = [v.Point for v in base.Vertexes] if base is not None else []
 
@@ -501,7 +506,8 @@ class PushPullTool(ViewTool):
         (freehand/primitive.py), anything else gets a PushPull feature.
         Returns (obj, error)."""
         self.doc.openTransaction("Push/Pull")
-        edit = edit_for(target.base, target.gface) if target.gface is not None else None
+        edit = edit_for(target.base, target.gface, target.top, target.sub) \
+            if target.gface is not None else None
         if edit is not None:
             edit.Distance = distance
             self.doc.recompute()

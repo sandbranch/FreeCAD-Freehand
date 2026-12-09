@@ -30,6 +30,7 @@ from PySide import QtCore, QtGui
 
 from freehand import distancebox
 from freehand.distancebox import DistanceBox
+from freehand.placement import global_placement
 from freehand.tool import (ViewTool, VERTEX_SNAP_PX, _PopupKeys, _Snap,
                            _highlight, _near, show_popup_at)
 
@@ -165,7 +166,7 @@ class MoveTool(ViewTool):
         self.doc.openTransaction("Move")
         self.drag = (grab, press_pos)
         self.start_local = FreeCAD.Placement(mover.Placement)
-        self.start_global = mover.getGlobalPlacement()
+        self.start_global = global_placement(mover, grab.top, grab.sub)
         # Everything that moves with the mover is not something to snap to.
         self.moving = set(o.Name for o in mover.InListRecursive) | {mover.Name}
         if mover.isDerivedFrom("PartDesign::Body"):
@@ -353,7 +354,7 @@ class MovePopup(QtGui.QFrame):
         self.mover = grab.mover
         self.doc = tool.doc
         self.start_local = FreeCAD.Placement(self.mover.Placement)
-        self.start_global = self.mover.getGlobalPlacement()
+        self.start_global = global_placement(self.mover, grab.top, grab.sub)
         self.open = False       # transaction open
         self.applied = [0.0, 0.0, 0.0]  # offsets last shown (snap stepping)
         self.done = False

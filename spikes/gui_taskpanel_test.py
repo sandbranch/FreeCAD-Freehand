@@ -57,6 +57,7 @@ try:
     import InitGui  # noqa: F401
     Gui.activateWorkbench("FreehandWorkbench")
     from freehand.taskpanel import active_panel
+    from freehand.placement import global_placement
     import panel_driver as pd
 
     doc = App.newDocument("TaskPanelTest")
@@ -288,7 +289,7 @@ try:
     assert close(ppd.Distance.Value, 30) and close(vol(ppd), 4000)
     pd.press_ok()
     bd = ppd.getParentGeoFeatureGroup()
-    gl = [bd.getGlobalPlacement().multVec(v.Point).y for v in ppd.Shape.Vertexes]
+    gl = [global_placement(bd).multVec(v.Point).y for v in ppd.Shape.Vertexes]
     log("global y range of the result:", min(gl), max(gl), "(expect 0 .. 40)")
     assert close(min(gl), 0) and close(max(gl), 40)
 
