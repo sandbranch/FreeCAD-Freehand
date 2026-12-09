@@ -62,6 +62,12 @@ DEFAULT_DISTANCE = 5.0
 DRAG_THRESHOLD = 4
 # Below this many pixels per mm along the normal, drag by moving up instead.
 MIN_PIXELS_PER_MM = 0.05
+# When a mm along the normal shows as less than this fraction of a mm
+# sideways (the face points within about 75 degrees of the camera), the
+# drag uses the sideways scale. Measured: a cylinder side facing the camera
+# showed 0.08 px per mm along its normal against 8 px per mm sideways, so a
+# 24 px mouse move became a 305 mm push.
+FORESHORTENED = 0.25
 # A corner snaps when the cursor is within this many pixels of it.
 VERTEX_SNAP_PX = 10
 # A face snaps when its flush distance is within this many pixels of the
@@ -560,19 +566,25 @@ class PushPullTool(ViewTool):
     def _raw_distance(self, pos):
         _, axis, origin = self.drag
         dx, dy = pos[0] - origin[0], pos[1] - origin[1]
-        len2 = axis[0] ** 2 + axis[1] ** 2
-        if len2 < MIN_PIXELS_PER_MM ** 2:
-            # The normal points at the camera: moving up pushes. Use the
-            # scale of a sideways millimetre at the picked point.
-            d = dy / self._pixels_per_mm()
+        length = (axis[0] ** 2 + axis[1] ** 2) ** 0.5
+        if not self._foreshortened():
+            return (dx * axis[0] + dy * axis[1]) / (length * length)
+        # The normal points (nearly) at the camera: a true projection would
+        # turn a few pixels into metres. Move along the normal's screen
+        # direction (or up, if it has none) at the sideways scale.
+        if length >= MIN_PIXELS_PER_MM:
+            ux, uy = axis[0] / length, axis[1] / length
         else:
-            d = (dx * axis[0] + dy * axis[1]) / len2
-        return d
+            ux, uy = 0.0, 1.0
+        return (dx * ux + dy * uy) / self._side_pixels_per_mm()
+
+    def _foreshortened(self):
+        return self.ppm < max(MIN_PIXELS_PER_MM, FORESHORTENED * self._side_pixels_per_mm())
 
     def pixels_per_mm_along_drag(self):
-        if self.ppm >= MIN_PIXELS_PER_MM:
+        if not self._foreshortened():
             return self.ppm
-        return self._pixels_per_mm()
+        return self._side_pixels_per_mm()
 
     def _pixels_per_mm(self):
         return self._side_pixels_per_mm()

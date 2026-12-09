@@ -167,8 +167,34 @@ try:
     assert cyl.Placement.Base == V(30, 5, 0)
     doc.undo()
     pump()
+
+    log("\n=== a face pointing at the camera drags at a sane scale ===")
+    # From behind, the post's +y side faces the camera: 1 mm along its normal
+    # is a fraction of a pixel. Measured before the fix: a 24 px move made
+    # the radius 309 mm. A move worth 3 mm sideways must give a few mm.
+    view.viewRear()
+    view.fitAll()
+    pump(30)
+    vp = view.getPointOnViewport
+    # Which way pushes is close to arbitrary for a face pointing straight
+    # at the camera (it went +3 on 26.3 and -3 on 1.1.4), so check the
+    # scale only: a diagonal move worth about 3 mm sideways.
+    a, b = vp(V(30, 8, 5)), vp(V(27, 8, 8))
+    tool.mouse_down(a)
+    tool.mouse_move(b)
+    pump(3)
+    raw = tool._raw_distance(b)
+    log("raw distance", raw, "Radius while dragging", cyl.Radius.Value)
     tool.escape()
     pump()
+    assert 1 <= abs(raw) <= 6, raw
+    assert cyl.Radius.Value == 3
+    tool.escape()
+    pump()
+    view.viewIsometric()
+    view.fitAll()
+    pump(30)
+    vp = view.getPointOnViewport
 
     log("\n=== select first: the task panel edits the primitive, OK is one step ===")
     top = [f"Face{i + 1}" for i, f in enumerate(box.Shape.Faces) if f.normalAt(0, 0).z > 0.99][0]
