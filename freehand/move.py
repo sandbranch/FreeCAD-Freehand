@@ -300,9 +300,12 @@ class MoveTool(ViewTool):
         self._move_to(t)
         _highlight(snap)
         text = "Move: " + _fmt(t)
+        near = _fmt(t)
         if snap is not None:
             text += f", onto {snap.label}"
+            near += f"\nonto {snap.label}"
         self.message(text)
+        self.readout.show_at(near, pos)
 
     def _move_to(self, t):
         mover = self.drag[0].mover

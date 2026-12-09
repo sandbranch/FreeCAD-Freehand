@@ -68,6 +68,9 @@ MIN_PIXELS_PER_MM = 0.05
 # showed 0.08 px per mm along its normal against 8 px per mm sideways, so a
 # 24 px mouse move became a 305 mm push.
 FORESHORTENED = 0.25
+# Below this fraction the normal's screen direction is noise (the same drag
+# pushed +3 on 26.3 and -3 on 1.1.4), so moving up the screen pushes.
+FACING = 0.1
 # A corner snaps when the cursor is within this many pixels of it.
 VERTEX_SNAP_PX = 10
 # A face snaps when its flush distance is within this many pixels of the
@@ -368,6 +371,7 @@ class ViewTool:
         self._filter = _ViewFilter(self)
         self.widget.installEventFilter(self._filter)
         self.view.graphicsView().installEventFilter(self._filter)
+        self.readout = Readout(self.widget)
         self.panel = ToolPanel(self)
         FreeCADGui.Control.showDialog(self.panel)
         _active_tool = self
@@ -386,6 +390,7 @@ class ViewTool:
         self._close_popup()
         if self.drag is not None:
             self._end_drag(apply=False)
+        self.readout.hide()
         if self._filter is not None:
             self.widget.removeEventFilter(self._filter)
             self.view.graphicsView().removeEventFilter(self._filter)
@@ -436,6 +441,7 @@ class ViewTool:
             self._pending = pos
             self._apply_pending()
             self._end_drag(apply=True)
+            self.readout.hide()
             self.press = None
             return True
         if self.press is None:
@@ -448,6 +454,7 @@ class ViewTool:
     def escape(self):
         if self.drag is not None:
             self._end_drag(apply=False)
+            self.readout.hide()
             self.press = None
             self.message(f"{self.NAME}: drag cancelled.")
         elif self.popup is not None:
@@ -571,12 +578,14 @@ class PushPullTool(ViewTool):
             return (dx * axis[0] + dy * axis[1]) / (length * length)
         # The normal points (nearly) at the camera: a true projection would
         # turn a few pixels into metres. Move along the normal's screen
-        # direction (or up, if it has none) at the sideways scale.
-        if length >= MIN_PIXELS_PER_MM:
+        # direction at the sideways scale, or, when it points straight at
+        # the camera, up the screen pushes (viewport y grows upwards).
+        side = self._side_pixels_per_mm()
+        if length >= max(MIN_PIXELS_PER_MM, FACING * side):
             ux, uy = axis[0] / length, axis[1] / length
         else:
             ux, uy = 0.0, 1.0
-        return (dx * ux + dy * uy) / self._side_pixels_per_mm()
+        return (dx * ux + dy * uy) / side
 
     def _foreshortened(self):
         return self.ppm < max(MIN_PIXELS_PER_MM, FORESHORTENED * self._side_pixels_per_mm())
@@ -610,8 +619,11 @@ class PushPullTool(ViewTool):
         obj = self._set_drag_distance(d)
         _highlight(snap)
         text = f"Push/Pull: {d:.2f} mm"
+        near = f"{d:.2f} mm"
         if snap is not None:
             text += f", flush with {snap.label}"
+            near += f"\nflush with {snap.label}"
+        self.readout.show_at(near, pos)
         if obj is not None and feature_error(obj):
             text += f"  ({feature_error(obj)})"
         self.message(text)
@@ -700,6 +712,39 @@ class PushPullTool(ViewTool):
         self.popup = DistancePopup(self, target)
         self.popup.show_at(self.last_global_pos or QtGui.QCursor.pos())
 
+
+
+class Readout(QtGui.QLabel):
+    """The drag's distance, shown next to the cursor in the 3D view (the
+    task panel says it too, but that is not where you look mid-drag). A
+    child of the view's OpenGL widget, so it never takes focus or events
+    away from the drag."""
+
+    OFFSET = 18     # px right of and below the cursor
+
+    def __init__(self, widget):
+        super().__init__(widget)
+        self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        self.setStyleSheet(
+            "QLabel { background: rgba(255, 255, 255, 225); color: #1f2d3d;"
+            " border: 1px solid #8a9bb0; border-radius: 3px; padding: 2px 6px; }")
+        self.hide()
+
+    def show_at(self, text, pos):
+        """Show text next to Coin viewport position pos."""
+        w = self.parentWidget()
+        dpr = w.devicePixelRatioF()
+        x, y = pos[0] / dpr + self.OFFSET, w.height() - pos[1] / dpr + self.OFFSET
+        self.setText(text)
+        self.adjustSize()
+        # Keep it inside the view: flip to the other side near an edge.
+        if x + self.width() > w.width():
+            x -= self.width() + 2 * self.OFFSET
+        if y + self.height() > w.height():
+            y -= self.height() + 2 * self.OFFSET
+        self.move(int(max(0, x)), int(max(0, y)))
+        self.show()
+        self.raise_()
 
 
 def _event_pos(event):

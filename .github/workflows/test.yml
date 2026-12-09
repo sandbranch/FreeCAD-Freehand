@@ -39,7 +39,7 @@ jobs:
 
       - name: Run headless tests (planar and curved)
         run: |
-          for t in spikes/test_feature_headless.py spikes/test_curved_headless.py; do
+          for t in spikes/test_feature_headless.py spikes/test_curved_headless.py spikes/test_primitive_headless.py; do
             OUT=$(./squashfs-root/usr/bin/freecadcmd "$t" 2>&1)
             echo "$OUT"
             # freecadcmd swallows uncaught exceptions from the script and

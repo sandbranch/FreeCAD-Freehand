@@ -115,6 +115,28 @@ try:
     log("undo:", dims())
     assert dims() == (10, 10, 10)
 
+    log("\n=== the distance is shown next to the cursor while dragging ===")
+    a, b = vp(V(5, 5, 10)), vp(V(5, 5, 13))
+    tool.mouse_down(a)
+    tool.mouse_move(b)
+    pump(5)
+    ro = tool.readout
+    w = tool.widget
+    dpr = w.devicePixelRatioF()
+    cursor = (b[0] / dpr, w.height() - b[1] / dpr)
+    log("readout visible", ro.isVisible(), "text", repr(ro.text()), "at", ro.x(), ro.y(), "cursor", cursor)
+    assert ro.isVisible() and ro.text().endswith("mm") and abs(float(ro.text().split()[0]) - 3) < 0.3
+    assert 0 < ro.x() - cursor[0] <= 40 and 0 < ro.y() - cursor[1] <= 40
+    shot = os.environ.get("FREEHAND_SHOT")
+    if shot:
+        mw.grab().save(shot)
+    tool.mouse_up(b)
+    pump()
+    assert not ro.isVisible(), "the readout goes away on release"
+    doc.undo()
+    pump()
+    assert dims() == (10, 10, 10)
+
     log("\n=== drag the front (-y) face out: Width grows, the back face stays ===")
     drag(V(5, 0, 5), V(5, -3, 5))
     bb = box.Shape.BoundBox
@@ -176,18 +198,21 @@ try:
     view.fitAll()
     pump(30)
     vp = view.getPointOnViewport
-    # Which way pushes is close to arbitrary for a face pointing straight
-    # at the camera (it went +3 on 26.3 and -3 on 1.1.4), so check the
-    # scale only: a diagonal move worth about 3 mm sideways.
-    a, b = vp(V(30, 8, 5)), vp(V(27, 8, 8))
+    # The normal points straight at the camera, so its screen direction is
+    # noise (the same drag pushed +3 on 26.3 and -3 on 1.1.4 before the
+    # "up pushes" rule): moving up 3 mm must push about 3, on every
+    # version, and moving sideways must do almost nothing.
+    a = vp(V(30, 8, 5))
+    up, side = vp(V(30, 8, 8)), vp(V(27, 8, 5))
     tool.mouse_down(a)
-    tool.mouse_move(b)
+    tool.mouse_move(up)
     pump(3)
-    raw = tool._raw_distance(b)
-    log("raw distance", raw, "Radius while dragging", cyl.Radius.Value)
+    raw_up, raw_side = tool._raw_distance(up), tool._raw_distance(side)
+    log("raw distance up", raw_up, "sideways", raw_side)
     tool.escape()
     pump()
-    assert 1 <= abs(raw) <= 6, raw
+    assert 2 <= raw_up <= 4, raw_up
+    assert abs(raw_side) <= 0.5, raw_side
     assert cyl.Radius.Value == 3
     tool.escape()
     pump()
@@ -262,6 +287,43 @@ try:
     assert close((stayed - opp_c).Length, 0)
     assert close(g1.Volume, 1400)
     assert r.InList == [part] and len([o for o in doc.Objects if o.TypeId == "PartDesign::Body"]) == 0
+
+    log("\n=== cone, sphere and torus: edited in place, Up to a point ===")
+    cone = doc.addObject("Part::Cone", "Cone")
+    cone.Radius1, cone.Radius2, cone.Height = 5, 2, 6
+    cone.Placement.Base = V(-30, -40, 0)
+    ball = doc.addObject("Part::Sphere", "Ball")
+    ball.Radius = 5
+    ball.Placement.Base = V(0, -80, 0)
+    ring = doc.addObject("Part::Torus", "Ring")
+    ring.Radius1, ring.Radius2 = 10, 2
+    ring.Placement.Base = V(0, 80, 0)
+    for name, at in (("ConeMark", V(-24, -40, 3)), ("BallMark", V(0, -80, 0) + V(1, 2, 2).normalize() * 8),
+                     ("RingMark", V(10, 80, 3))):
+        m = doc.addObject("Part::Vertex", name)
+        m.X, m.Y, m.Z = at.x, at.y, at.z
+    doc.recompute()
+    before = sorted(o.Name for o in doc.Objects)
+    for obj, surface, mark in ((cone, Part.Cone, "ConeMark"), (ball, Part.Sphere, "BallMark"),
+                               (ring, Part.Toroid, "RingMark")):
+        sub = [f"Face{i + 1}" for i, f in enumerate(obj.Shape.Faces) if isinstance(f.Surface, surface)][0]
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, obj.Name, sub)
+        Gui.runCommand("Freehand_PushPull")
+        pump()
+        pd.pick(doc.Name, mark, "Vertex1")
+        log(obj.Name, "Up to:", pd.panel().pick_info.text())
+        pd.press_ok()
+        pump()
+    # The mark is at radius 6 at mid-height, where the cone's radius was
+    # 3.5: every radius grows by 2.5 and the height stays.
+    grow = 6 - 3.5
+    log("cone radii", cone.Radius1.Value, cone.Radius2.Value, "ball", ball.Radius.Value,
+        "ring tube", ring.Radius2.Value)
+    assert close(cone.Radius1.Value, 5 + grow) and close(cone.Radius2.Value, 2 + grow)
+    assert close(cone.Height.Value, 6)
+    assert close(ball.Radius.Value, 8) and close(ring.Radius2.Value, 3) and close(ring.Radius1.Value, 10)
+    assert sorted(o.Name for o in doc.Objects) == before, "no Body or feature added"
 
     log("\n=== not editable as a primitive: the Body path ===")
     e = doc.addObject("Part::Box", "Bound")

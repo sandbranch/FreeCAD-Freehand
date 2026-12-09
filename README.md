@@ -20,7 +20,7 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 - **Up to:** with the panel open, click a vertex, an edge or a face anywhere in the model and the distance is set so the face passes through it. A flat face goes flush with a vertex or anything parallel; a round face (hole, boss, cone, sphere, torus) takes its new radius from a vertex or anything coaxial, such as a circle or another cylinder.
 - **Snap to grid:** tick it in the panel and the scroll wheel, arrow keys and spin arrows step the distance from grid line to grid line (7.3 steps up to 10 on a 5 mm grid). Typed values and Up to picks stay exact. The grid step starts from Draft's grid spacing and is remembered.
 - Each push/pull is one undo step, and double-clicking it in the tree reopens the panel to change the distance, like a Pad or Pocket.
-- **Plain boxes and cylinders stay plain.** Pushing a face of a `Part::Box` or `Part::Cylinder` changes the object's own dimension: the top changes Height, a side Length or Width, a cylinder's round side its Radius. A face on the bottom or the -X / -Y side also moves the object, so the opposite face stays put. No Body, no copies, nothing hidden; the dimension stays editable in the object's properties. A dimension bound to an expression, or a face that isn't one of these (the cut face of a half cylinder), uses the Body path below.
+- **Plain shapes stay plain.** Pushing a face of one of FreeCAD's basic Part shapes changes the shape's own dimensions: a box's Length, Width or Height; a cylinder's Height or Radius; a cone's two radii (its side; a pointed cone's tip moves along the axis); a whole sphere's Radius; a whole torus's tube radius. A face on the bottom or the -X / -Y side also moves the object, so the opposite face stays put. No Body, no copies, nothing hidden; the dimensions stay editable in the object's properties. The result is exactly the solid the Body path would give (checked in CI). A dimension bound to an expression, a cone's flat end (pushed straight out, which a cone can't hold), a partial sphere or torus, and the cut face of a half cylinder use the Body path below.
 - On any other solid the result is a real `PartDesign::Body`/Tip feature, tree-editable like any native Pad or Pocket, not a separate, parallel representation. If the solid you picked wasn't already in a Body, Freehand wraps it into one automatically.
 
 ## What it deliberately doesn't do (yet)
@@ -38,11 +38,25 @@ Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it by
    `ln -s /path/to/FreeCAD-Freehand ~/.var/app/org.freecad.FreeCAD/data/FreeCAD/v26-3/Mod/Freehand`
 3. Restart FreeCAD and select **Freehand** from the workbench list.
 
-## Usage
+## How to use it
 
-**Quickest:** with nothing selected, press **Push/Pull Face**, then drag a face (or click it and type a distance). Press Esc when done.
+![Dragging the green slab's top face up: it snaps flush with the blue block's corner, and the distance shows next to the cursor](docs/images/push-pull-drag.png)
 
-**With the full panel:**
+**Push/Pull a face:**
+
+1. Select **Freehand** in the workbench list. Make sure nothing is selected (click empty space), then press **Push/Pull Face**.
+2. Press on a face and drag. The face follows the mouse, and the distance shows next to the cursor. Move the cursor over a corner or edge of anything else to land flush with it (the panel and the label say what it snapped to). For a face that points straight at you, moving the mouse up pushes it out.
+3. Release to apply. Drag the same face again to adjust it; drag it back to where it started to undo the change.
+4. Or click a face without dragging, type a distance in the small box (`12`, `0.5 in`, `-3`), and press Enter. Esc cancels.
+5. Press Esc (or Close in the task view) when you're done.
+
+**Move an object:** press **Move**, then drag an object. It slides along the face you grabbed and snaps its corner to corners and edges of other objects. Click it instead to type an X, Y and Z offset.
+
+**Undo:** every drag, click-and-type or move is one Ctrl+Z.
+
+**Snap to grid:** tick it in the task view to make drags land on whole grid steps when nothing else is snapped.
+
+**With the full panel** (exact values, Up to, editing later):
 
 1. Open or create a document with a solid (a `Part::Box`, an existing `PartDesign::Body`, anything).
 2. Select a planar, cylindrical, conical, spherical or toroidal face in the 3D view.

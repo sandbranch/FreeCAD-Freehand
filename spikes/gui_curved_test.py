@@ -261,6 +261,8 @@ try:
     cone = doc2.addObject("Part::Cone", "Cone")
     cone.Radius1, cone.Radius2, cone.Height = 5, 2, 6
     cone.Placement.Base = V(-30, 0, 0)
+    doc2.recompute()
+    cone = pd.as_shape(cone)   # the Body path; primitives: gui_primitive_test.py
     pt = V(-30 + 6, 0, 3)
     marker("ConeMark", pt)
     pp = start(cone, Part.Cone)
@@ -276,6 +278,8 @@ try:
     sph = doc2.addObject("Part::Sphere", "Ball")
     sph.Radius = 5
     sph.Placement.Base = V(0, -40, 0)
+    doc2.recompute()
+    sph = pd.as_shape(sph)
     marker("BallMark", V(0, -40, 0) + V(1, 2, 2).normalize() * 8)
     pp = start(sph, Part.Sphere)
     pd.pick(doc2.Name, "BallMark", "Vertex1")
@@ -288,6 +292,8 @@ try:
     tor = doc2.addObject("Part::Torus", "Ring2")
     tor.Radius1, tor.Radius2 = 10, 2
     tor.Placement.Base = V(0, 40, 0)
+    doc2.recompute()
+    tor = pd.as_shape(tor)
     marker("TorMark", V(10, 40, 3))
     pp = start(tor, Part.Toroid)
     pd.pick(doc2.Name, "TorMark", "Vertex1")
