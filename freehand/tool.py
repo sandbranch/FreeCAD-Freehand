@@ -5,14 +5,27 @@ Started by the Push/Pull command when no face is selected. While it is on:
 - Press on a face and drag: the face follows the mouse along its normal
   (live preview: the feature itself is recomputed, as in the task panel)
   and is applied on release, as one undo step. No popup.
+- While dragging, the distance snaps to geometry under the cursor (see
+  "Snapping" below), then to the grid if Snap to grid is on.
 - Click a face without dragging: a small distance box opens next to the
-  cursor. Typing or stepping previews live; Enter applies, Esc cancels.
-  Clicking another face applies it (if valid) and starts the next one.
+  cursor, at 0, and nothing moves until a distance is typed. Typing or
+  stepping previews live; Enter applies, Esc cancels. Clicking another
+  face applies it (if valid) and starts the next one.
 - Esc while dragging cancels that drag; Esc otherwise, or Close in the
   task view, ends the mode.
 
-Snap to grid (freehand/distancebox.py) also applies to dragging: the
-dragged distance is rounded to the nearest grid line.
+Snapping while dragging (SketchUp's inference, applied to push/pull):
+whatever is under the cursor is tried as an Up to target (freehand/upto.py),
+so the face lands flush with a corner, a parallel edge or face, or for a
+round face a coaxial circle or cylinder. Only the front-most object under
+the cursor counts, and on it a corner near the cursor wins over an edge,
+an edge over a face. A face only snaps when the flush distance is within
+a few pixels of where the mouse is, or dragging across a big parallel
+face would be stuck to it. The dragged object's own geometry counts only
+where it doesn't move with the drag (checked against the shape before
+the push/pull). The snapped element is highlighted (preselection) and
+named in the panel. Snap to grid (freehand/distancebox.py) applies when
+nothing is snapped: the distance is rounded to the nearest grid line.
 
 The drag maps the mouse onto the face normal in screen space: the picked
 point P and P + n are projected to the viewport, and the mouse movement is
@@ -36,17 +49,23 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtGui
 
-from freehand import distancebox
+from freehand import distancebox, upto
 from freehand.curved import is_supported_curved
 from freehand.distancebox import DistanceBox, feature_error
 from freehand.feature import make_push_pull
 
-# Distance a click (no drag) starts the popup with, in mm.
+# Distance a drag's feature is created with before the first move, in mm
+# (immediately replaced by the dragged distance; must not be zero).
 DEFAULT_DISTANCE = 5.0
 # Mouse movement, in pixels, before a press becomes a drag.
 DRAG_THRESHOLD = 4
 # Below this many pixels per mm along the normal, drag by moving up instead.
 MIN_PIXELS_PER_MM = 0.05
+# A corner snaps when the cursor is within this many pixels of it.
+VERTEX_SNAP_PX = 10
+# A face snaps when its flush distance is within this many pixels of the
+# mouse's own distance along the drag.
+FACE_SNAP_PX = 12
 
 _active_tool = None
 
@@ -110,6 +129,173 @@ def target_at(view, pos):
     return _Target(base, face, point, normal)
 
 
+class _Snap:
+    def __init__(self, distance, label, obj, sub):
+        self.distance = distance
+        self.label = label      # for the panel, e.g. "Boss.Vertex2"
+        self.obj = obj          # top-level object and sub-path to highlight
+        self.sub = sub
+
+
+def _highlight(snap):
+    """Show the snapped element as FreeCAD's preselection (the hover
+    highlight). The view sees no mouse moves during a drag (the tool takes
+    them), so its own preselection would not follow the cursor anyway."""
+    try:
+        FreeCADGui.Selection.clearPreselection()
+        if snap is not None:
+            FreeCADGui.Selection.setPreselection(snap.obj, snap.sub)
+    except Exception:
+        pass
+
+
+def _near(p, points, tol=1e-6):
+    return any(p.distanceToPoint(q) <= tol for q in points)
+
+
+class _Snapper:
+    """Finds what a drag snaps to: see the module docstring."""
+
+    def __init__(self, tool, obj):
+        self.tool = tool
+        self.view = tool.view
+        self.obj = obj
+        self.body = obj.getParentGeoFeatureGroup()
+        self.found = upto.distance_function(obj)
+        # The dragged object's shape before this push/pull, in global
+        # coordinates: its geometry that is still there is not moving.
+        base = obj.BaseFeature.Shape.copy() if obj.BaseFeature is not None else None
+        if base is not None and self.body is not None:
+            base.Placement = self.body.getGlobalPlacement().multiply(base.Placement)
+        self.base = base
+        self.base_points = [v.Point for v in base.Vertexes] if base is not None else []
+
+    def _own(self, top):
+        return top is self.obj or (self.body is not None and top is self.body)
+
+    def _static(self, shape):
+        """True if shape (part of the dragged object) doesn't move with the
+        drag: it is also part of the shape before the push/pull."""
+        if self.base is None:
+            return False
+        if not all(_near(v.Point, self.base_points) for v in shape.Vertexes):
+            return False
+        if isinstance(shape, Part.Vertex):
+            return True
+        points = upto.sample_points(shape) or []
+        step = max(1, len(points) // 5)
+        return all(self.base.distToShape(Part.Vertex(q))[0] <= 1e-6
+                   for q in points[::step])
+
+    def _hits(self, pos):
+        """(top, sub, shape) for what is visible under pos, front to back,
+        without the parts of the dragged object that move with it.
+
+        Visible means at the depth of the nearest pick, the dragged
+        object's moving faces included: they hide what is behind them, so
+        a hidden corner of the dragged solid (measured: its bottom corner,
+        behind its own moving faces) can't be snapped to."""
+        try:
+            infos = self.view.getObjectsInfo((int(pos[0]), int(pos[1]))) or []
+        except Exception:
+            return []
+        if not infos:
+            return []
+        look = self.view.getViewDirection()
+        depth = [FreeCAD.Vector(i["x"], i["y"], i["z"]).dot(look) for i in infos]
+        # A few pixels' worth of depth, so edges and corners picked just
+        # beside the visible face still count.
+        tol = VERTEX_SNAP_PX / self.tool._side_pixels_per_mm()
+        front = min(depth)
+        hits = []
+        seen = set()
+        for info, dep in zip(infos, depth):
+            if dep > front + tol:
+                continue
+            doc = FreeCAD.getDocument(info["Document"])
+            top = info.get("ParentObject") or doc.getObject(info["Object"])
+            sub = info.get("SubName") or info.get("Component", "")
+            if top is None or not sub or (top.Name, sub) in seen:
+                continue
+            seen.add((top.Name, sub))
+            try:
+                shape = top.getSubObject(sub)
+            except Exception:
+                continue
+            if not isinstance(shape, (Part.Vertex, Part.Edge, Part.Face)):
+                continue
+            if self._own(top) and not self._static(shape):
+                continue
+            hits.append((top, sub, shape))
+        return hits
+
+    def _label(self, top, sub):
+        parts = sub.split(".")
+        if len(parts) > 1:
+            leaf = top.getSubObject(".".join(parts[:-1]) + ".", retType=1)
+            if leaf is not None:
+                return f"{leaf.Label}.{parts[-1]}"
+        return f"{top.Label}.{sub}"
+
+    def _try(self, top, sub, shape):
+        d, _ = upto.distance_to(self.found, shape)
+        if d is None:
+            return None
+        return _Snap(d, self._label(top, sub), top, sub)
+
+    def _vertex_sub(self, top, sub, point):
+        """Sub-path of the vertex of top at point (for highlighting)."""
+        prefix = sub.rsplit(".", 1)[0] + "." if "." in sub else ""
+        try:
+            whole = top.getSubObject(prefix) if prefix else top.Shape
+        except Exception:
+            return None
+        for i, v in enumerate(whole.Vertexes):
+            if v.Point.distanceToPoint(point) <= 1e-6:
+                return f"{prefix}Vertex{i + 1}"
+        return None
+
+    def find(self, pos, raw):
+        """The snap for the mouse at viewport pos, whose own distance along
+        the drag is raw, or None."""
+        if self.found is None:
+            return None
+        hits = self._hits(pos)
+        if not hits:
+            return None
+        # Corners near the cursor: every corner of what is under it (Coin
+        # picks a vertex or edge only within a pixel or two, so relying on
+        # those alone made corner snapping hit and miss; measured).
+        seen = []
+        for top, sub, shape in hits:
+            for v in shape.Vertexes:
+                if _near(v.Point, seen):
+                    continue
+                seen.append(v.Point)
+                sx, sy = self.view.getPointOnViewport(v.Point)
+                if (sx - pos[0]) ** 2 + (sy - pos[1]) ** 2 > VERTEX_SNAP_PX ** 2:
+                    continue
+                vsub = sub if isinstance(shape, Part.Vertex) else \
+                    self._vertex_sub(top, sub, v.Point)
+                if vsub is None or (self._own(top) and not self._static(v)):
+                    continue
+                snap = self._try(top, vsub, v)
+                if snap is not None:
+                    return snap
+        for top, sub, shape in hits:
+            if isinstance(shape, Part.Edge):
+                snap = self._try(top, sub, shape)
+                if snap is not None:
+                    return snap
+        ppm = self.tool.pixels_per_mm_along_drag()
+        for top, sub, shape in hits:
+            if isinstance(shape, Part.Face):
+                snap = self._try(top, sub, shape)
+                if snap is not None and abs(snap.distance - raw) * ppm <= FACE_SNAP_PX:
+                    return snap
+        return None
+
+
 class PushPullTool:
     def __init__(self, doc):
         global _active_tool
@@ -120,6 +306,7 @@ class PushPullTool:
         self.popup = None
         self._pending = None    # latest drag distance not yet applied
         self.last_global_pos = None
+        self.last_snap = None   # what the current drag snapped to
         self.widget = self.view.graphicsView().viewport()
         self._filter = _ViewFilter(self)
         self.widget.installEventFilter(self._filter)
@@ -174,7 +361,7 @@ class PushPullTool:
 
     def mouse_move(self, pos):
         if self.drag is not None:
-            self._pending = self._drag_distance(pos)
+            self._pending = pos
             QtCore.QTimer.singleShot(0, self._apply_pending)
             return True
         if self.press is None:
@@ -183,13 +370,13 @@ class PushPullTool:
         if abs(pos[0] - p0[0]) + abs(pos[1] - p0[1]) < DRAG_THRESHOLD:
             return True
         self._start_drag(target, p0)
-        self._pending = self._drag_distance(pos)
+        self._pending = pos
         self._apply_pending()
         return True
 
     def mouse_up(self, pos):
         if self.drag is not None:
-            self._pending = self._drag_distance(pos)
+            self._pending = pos
             self._apply_pending()
             self._end_drag(apply=True)
             self.press = None
@@ -221,13 +408,13 @@ class PushPullTool:
             self.doc.recompute()
         except ValueError as e:
             self.doc.abortTransaction()
-            self.message(f"Push/Pull: {e}")
-            return None
-        return obj
+            return None, str(e)
+        return obj, None
 
     def _start_drag(self, target, press_pos):
-        obj = self._create(target, DEFAULT_DISTANCE)
+        obj, error = self._create(target, DEFAULT_DISTANCE)
         if obj is None:
+            self.message(f"Push/Pull: {error}")
             self.press = None
             return
         v = self.view
@@ -236,6 +423,7 @@ class PushPullTool:
         axis = self._screen_axis(p, n)
         self.ppm = (axis[0] ** 2 + axis[1] ** 2) ** 0.5
         self.drag = (obj, target, axis, press_pos)
+        self.snapper = _Snapper(self, obj)
 
     def _screen_axis(self, p, n):
         """Pixels per mm along n at p, as a screen vector. Viewport points
@@ -256,8 +444,17 @@ class PushPullTool:
         return (dx / length, dy / length)
 
     def _drag_distance(self, pos):
-        if self.drag is None:
-            return None
+        """(distance, snap): the distance for the mouse at viewport pos, and
+        what it snapped to (a _Snap) or None."""
+        raw = self._raw_distance(pos)
+        snap = self.snapper.find(pos, raw)
+        if snap is not None:
+            return snap.distance, snap
+        if distancebox.snap_enabled():
+            return distancebox.snap_value(raw, distancebox.default_grid_step()), None
+        return raw, None
+
+    def _raw_distance(self, pos):
         _, _, axis, origin = self.drag
         dx, dy = pos[0] - origin[0], pos[1] - origin[1]
         len2 = axis[0] ** 2 + axis[1] ** 2
@@ -267,11 +464,18 @@ class PushPullTool:
             d = dy / self._pixels_per_mm()
         else:
             d = (dx * axis[0] + dy * axis[1]) / len2
-        if distancebox.snap_enabled():
-            d = distancebox.snap_value(d, distancebox.default_grid_step())
         return d
 
+    def pixels_per_mm_along_drag(self):
+        if self.ppm >= MIN_PIXELS_PER_MM:
+            return self.ppm
+        return self._pixels_per_mm()
+
     def _pixels_per_mm(self):
+        return self._side_pixels_per_mm()
+
+    def _side_pixels_per_mm(self):
+        """Screen pixels per mm sideways at the dragged point."""
         _, target, _, _ = self.drag
         v = self.view
         side = v.getViewDirection().cross(target.normal)
@@ -286,20 +490,30 @@ class PushPullTool:
         if self.drag is None or self._pending is None:
             return
         obj = self.drag[0]
-        d, self._pending = self._pending, None
+        pos, self._pending = self._pending, None
+        d, snap = self._drag_distance(pos)
+        self.last_snap = snap
         if obj.Distance.Value != d:
             obj.Distance = d
             self.doc.recompute()
-        self.message(f"Push/Pull: {d:.2f} mm" + (
-            f"  ({feature_error(obj)})" if feature_error(obj) else ""))
+        _highlight(snap)
+        text = f"Push/Pull: {d:.2f} mm"
+        if snap is not None:
+            text += f", flush with {snap.label}"
+        if feature_error(obj):
+            text += f"  ({feature_error(obj)})"
+        self.message(text)
 
     def _end_drag(self, apply):
         obj = self.drag[0]
         self.drag = None
+        snap, self.last_snap = self.last_snap, None
+        _highlight(None)
         error = feature_error(obj) if apply else "cancelled"
         if apply and not error:
             self.doc.commitTransaction()
-            self.message(f"Push/Pull: {obj.Distance.Value:.2f} mm applied.")
+            self.message(f"Push/Pull: {obj.Distance.Value:.2f} mm applied" + (
+                f", flush with {snap.label}." if snap is not None else "."))
         else:
             self.doc.abortTransaction()
             self.doc.recompute()
@@ -309,10 +523,9 @@ class PushPullTool:
     # Click popup -------------------------------------------------------
 
     def _open_popup(self, target):
-        obj = self._create(target, DEFAULT_DISTANCE)
-        if obj is None:
-            return
-        self.popup = DistancePopup(self, obj)
+        # Nothing is created yet: the face stays put until a distance is
+        # typed (David, 2026-12-09: a click must not move the face).
+        self.popup = DistancePopup(self, target)
         self.popup.show_at(self.last_global_pos or QtGui.QCursor.pos())
 
     def popup_closed(self):
@@ -357,28 +570,37 @@ class _ViewFilter(QtCore.QObject):
                 and tool.tracking():
             return bool(tool.mouse_up(tool.to_viewport(_event_pos(event))))
         if t == QtCore.QEvent.MouseButtonDblClick and event.button() == QtCore.Qt.LeftButton:
-            # The first click of a double click already opened a popup;
-            # don't let FreeCAD also start editing the object.
-            return tool.popup is not None or tool.tracking()
+            # Qt sends this instead of the second press of a double click.
+            # If the first click opened a popup, keep it (and don't let
+            # FreeCAD start editing the object). Otherwise it is a press:
+            # a click soon after an earlier one (a quick click after a
+            # drag) arrives this way, and was lost before (measured in the
+            # GUI test, about 1 run in 10).
+            if tool.popup is not None or tool.tracking():
+                return True
+            tool.last_global_pos = tool.widget.mapToGlobal(_event_pos(event).toPoint())
+            return bool(tool.mouse_down(tool.to_viewport(_event_pos(event))))
         return False
 
 
 class DistancePopup(QtGui.QFrame):
-    """The small distance box next to a clicked face."""
+    """The small distance box next to a clicked face. It opens at 0 and
+    creates the feature only when a non-zero distance is typed, so a click
+    on its own changes nothing; back to 0 removes it again."""
 
-    def __init__(self, tool, obj):
+    def __init__(self, tool, target):
         super().__init__(FreeCADGui.getMainWindow(),
                          QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
         self.tool = tool
-        self.obj = obj
-        self.doc = obj.Document
+        self.target = target
+        self.obj = None
+        self.doc = tool.doc
         self.setFrameShape(QtGui.QFrame.StyledPanel)
         layout = QtGui.QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         title = QtGui.QLabel("<b>Push/Pull</b>  Enter applies, Esc cancels")
         layout.addWidget(title)
-        self.box = DistanceBox(obj.Distance.Value, self.set_distance,
-                               lambda: self.obj.Distance.Value)
+        self.box = DistanceBox(0.0, self.set_distance, self.current)
         self.distance = self.box.widget
         layout.addWidget(self.distance)
         self.error = QtGui.QLabel()
@@ -389,6 +611,9 @@ class DistancePopup(QtGui.QFrame):
         self._keys = _PopupKeys(self)
         self.distance.installEventFilter(self._keys)
         self.done = False
+
+    def current(self):
+        return self.obj.Distance.Value if self.obj is not None else 0.0
 
     def show_at(self, global_pos):
         """Show just below right of the click, kept on the screen (flipped
@@ -411,23 +636,40 @@ class DistancePopup(QtGui.QFrame):
         self.distance.setFocus()
         self.distance.selectAll()
 
-    def set_distance(self, value):
-        self.obj.Distance = value
-        self.doc.recompute()
-        text = feature_error(self.obj)
+    def _show_error(self, text):
         self.error.setText(text)
         self.error.setVisible(bool(text))
+
+    def set_distance(self, value):
+        if abs(value) < 1e-9:
+            # Back to nothing: take the feature away again.
+            if self.obj is not None:
+                self.obj = None
+                self.doc.abortTransaction()
+                self.doc.recompute()
+            self._show_error("")
+            return
+        if self.obj is None:
+            self.obj, error = self.tool._create(self.target, value)
+            if self.obj is None:
+                self._show_error(error)
+                return
+        else:
+            self.obj.Distance = value
+            self.doc.recompute()
+        self._show_error(feature_error(self.obj))
 
     def finish(self, apply):
         """Apply (if valid) or cancel. Returns True if it closed."""
         if self.done:
             return True
-        if apply and feature_error(self.obj):
-            self.error.setText(feature_error(self.obj))
-            self.error.show()
+        if apply and self.obj is not None and feature_error(self.obj):
+            self._show_error(feature_error(self.obj))
             return False
         self.done = True
-        if apply:
+        if self.obj is None:
+            self.tool.message("Push/Pull: nothing changed.")
+        elif apply:
             self.doc.commitTransaction()
             self.tool.message(f"Push/Pull: {self.obj.Distance.Value:.2f} mm applied.")
         else:

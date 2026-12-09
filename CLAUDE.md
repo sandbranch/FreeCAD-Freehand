@@ -267,7 +267,26 @@ David asked for click-and-drag, plus "a better option for setting it manually, l
 
 **Verification** (`spikes/gui_drag_test.py`, new; needs a real OpenGL view, so it runs under Xvfb on xcb, locally and in a new CI step that installs xvfb and Mesa): drag a box top 7 mm (within 1.5 px), mid-drag preview, one undo step, no popup; snapped drag lands on 5; Esc mid-drag leaves nothing; click opens the popup, typed 3 + Enter applies; -40 + Enter is refused with the reason, Esc cancels; a round boss dragged 2 mm outward reaches r=5; **real Qt mouse events into the 3D view under all 12 navigation styles** each give the right distance with the camera untouched and nothing selected; middle-drag still rotates while the mode is on; a real click opens the popup on screen next to the click; a real Esc key ends the mode. Passes on 1.1.4 and 26.3, 5/5 stress runs. Screenshot checked by eye.
 
-Not done: inference snapping during the drag (to vertices/faces under the cursor), and a visible on-canvas readout of the distance while dragging (the panel and status bar show it).
+Inference snapping to what is under the cursor was added the same day; see "Snapping while dragging" below.
+
+## Snapping while dragging, and a click that doesn't move (2026-12-09)
+David tried the drag mode in his FreeCAD: "clicking and dragging works!!", but "every time I click a face it extended with the default amount. You have to be able to click it without it moving", and "now we need a snap to something".
+
+**Click:** the popup opens at 0 and creates nothing; the feature (and its "Push/Pull" transaction) is created on the first non-zero value typed, and going back to 0 aborts it again. Enter at 0 closes with "nothing changed" and no undo entry.
+
+**Snap while dragging:** the Up to logic moved from the task panel to `freehand/upto.py` (`distance_function(obj)`, `distance_to(found, shape)`, `sample_points`), shared by the panel and the drag. On every drag move `_Snapper.find` reads `view.getObjectsInfo(pos)` and tries what is under the cursor as an Up to target: first any corner of those elements within 10 px of the cursor, then edges, then faces (a face only within 12 px of the mouse's own distance, or dragging across a large parallel face would stick to it). Grid snap applies only when nothing snapped. The snapped element is shown with `Selection.setPreselection` and named in the panel ("flush with Tower.Vertex1").
+
+**Findings, measured:**
+- Coin picks a vertex or edge only within a pixel or two of the cursor, so taking corners from picked edges alone made corner snapping hit and miss. Corners now come from every element under the cursor.
+- `getObjectsInfo` returns everything along the ray, hidden geometry included. Snapping to the first hit that isn't the dragged object's moving geometry made a plain drag snap to the dragged box's own hidden bottom corner. Only hits within a few pixels' depth of the nearest pick (moving faces included) count.
+- The dragged object's own geometry counts only where it doesn't move: its vertices must be vertices of the shape before the push/pull, and sample points must lie on it.
+- A parallel face's flush position only lies under the cursor where the two overlap, so face snapping rarely fires; corners and edges do the work, as in SketchUp.
+- Qt delivers a click that comes soon after another one as `MouseButtonDblClick` with no press; it was swallowed, so a quick click after a drag did nothing (about 1 GUI test run in 10). A double click with no popup open and no drag going is now a press.
+- Test-only: `QTest.mouseDClick` sends a press and a double click but no release, unlike a mouse; and 1.1.4 animates `viewIsometric()`, so points projected right after it were stale (switched off with `setAnimationEnabled(False)` in the test).
+
+**Verification** (`gui_drag_test.py`): a click opens the popup at 0 with no new object and the part unchanged; 3 then 0 removes the preview; Enter at 0 adds no undo step; a lone double click plus release opens the popup. Snapping, in a second document: A's top dragged with the cursor 3 px off a taller tower's corner lands exactly at 10 ("flush with Tower.Vertex1"); A's front face to a wall's parallel edge exactly 6; a boss side to a coaxial ring's circle exactly radius 6; over the middle of a parallel face far from flush, no snap. 8/8 runs on each of 1.1.4 and 26.3; full suite green on both.
+
+Not done: inference lines and points (midpoints, axes, "on face" along the drag), and an on-canvas distance readout.
 
 ## Installed in David's FreeCAD (2026-12-09)
 Freehand is installed as a symbolic link: `~/.var/app/org.freecad.FreeCAD/data/FreeCAD/v26-3/Mod/Freehand -> /home/david/store/code/sandbranch/FreeCAD-Freehand`, so FreeCAD loads it at startup, always from the working copy (restart FreeCAD to pick up changes). The `LoadFreehandDev` macro was removed.

@@ -136,20 +136,47 @@ try:
     assert set(o.Name for o in doc.Objects) == names and doc.UndoCount == undo1
     assert active_tool() is tool
 
-    log("\n=== Click (no drag): the popup; type 3, Enter ===")
+    log("\n=== Click (no drag): the popup opens at 0 and nothing moves ===")
     top = V(5, 2, 17)  # on the pushed top (height 17)
     a = vp(top)
+    names = set(o.Name for o in doc.Objects)
+    undo2 = doc.UndoCount
+    tip_vol = vol(doc.getObject("Body").Tip)
     tool.mouse_down(a)
     tool.mouse_up(a)
     pump()
     pop = tool.popup
     assert pop is not None and pop.isVisible()
-    pp3 = doc.getObject("PushPull002")
-    log("popup opened; preview Distance", pp3.Distance.Value)
+    log("popup opened; box", pop.distance.property("rawValue"), "new objects",
+        set(o.Name for o in doc.Objects) - names)
+    assert pop.distance.property("rawValue") == 0
+    assert set(o.Name for o in doc.Objects) == names, "a click must not create anything"
+    assert abs(vol(doc.getObject("Body").Tip) - tip_vol) < 1e-9
+
+    log("\n=== Typing previews; back to 0 removes it; Enter at 0 changes nothing ===")
     pd_qtest = pd._qtest()
-    pop.distance.selectAll()
     pd_qtest.keyClicks(pop.distance, "3")
     pump()
+    pp3 = doc.getObject("PushPull002")
+    assert pp3 is not None and abs(pp3.Distance.Value - 3) < 1e-9
+    pop.distance.selectAll()
+    pd_qtest.keyClicks(pop.distance, "0")
+    pump()
+    log("typed 3 then 0: objects", sorted(set(o.Name for o in doc.Objects) - names))
+    assert set(o.Name for o in doc.Objects) == names
+    pd_qtest.keyClick(pop.distance, QtCore.Qt.Key_Return)
+    pump()
+    assert tool.popup is None and doc.UndoCount == undo2
+    log("panel:", tool.panel.info.text())
+
+    log("\n=== Click, type 3, Enter applies ===")
+    tool.mouse_down(a)
+    tool.mouse_up(a)
+    pump()
+    pop = tool.popup
+    pd_qtest.keyClicks(pop.distance, "3")
+    pump()
+    pp3 = doc.getObject("PushPull002")
     log("typed 3: Distance", pp3.Distance.Value)
     assert abs(pp3.Distance.Value - 3) < 1e-9
     pd_qtest.keyClick(pop.distance, QtCore.Qt.Key_Return)
@@ -271,7 +298,14 @@ try:
     rotated = not view.getCameraOrientation().isSame(rot0, 1e-6)
     log("camera rotated:", rotated, "new objects:", set(o.Name for o in doc.Objects) - names)
     assert rotated and set(o.Name for o in doc.Objects) == names
+    # 1.1.4 animates the turn to isometric, so a point projected right
+    # after it can be off the part by the time the click arrives (measured).
+    # Switch the animation off where FreeCAD offers that; the clicks below
+    # also project their points again just before clicking.
+    if hasattr(view, "setAnimationEnabled"):
+        view.setAnimationEnabled(False)
     view.viewIsometric()
+    pump(20)
     view.fitAll()
     pump()
 
@@ -299,9 +333,148 @@ try:
     pump()
     assert tool.popup is None
 
+    log("\n=== A quick second click arriving as a double click still opens it ===")
+    pump(20)
+    a = vp(V(5, 2, z))
+    qa = QtCore.QPoint(int(a[0]), int(gl.height() - a[1]))
+    assert view.getObjectInfo((int(a[0]), int(a[1]))), "the test click must be on the part"
+    # What Qt delivers for a click it takes as the second of a double
+    # click: no press, a double-click event, then the release. (QTest's
+    # mouseDClick sends a press and the double click but no release, which
+    # is not what a mouse produces, so the events are sent by hand.)
+    for etype, buttons in ((QtCore.QEvent.MouseButtonDblClick, QtCore.Qt.LeftButton),
+                           (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
+        QtGui.QApplication.sendEvent(gl, QtGui.QMouseEvent(
+            etype, QtCore.QPointF(qa), QtCore.QPointF(gl.mapToGlobal(qa)),
+            QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier))
+    pump()
+    pop = tool.popup
+    log("popup after a double click:", pop is not None)
+    assert pop is not None and pop.isVisible()
+    pd_qtest.keyClick(pop.distance, QtCore.Qt.Key_Escape)
+    pump()
+    assert tool.popup is None
+
     log("\n=== Esc (a real key press in the 3D view) ends the mode ===")
     pd_qtest.keyClick(view.graphicsView(), QtCore.Qt.Key_Escape)
     pump()
+    assert active_tool() is None and not Gui.Control.activeDialog()
+
+    log("\n=== Snapping while dragging ===")
+    # A 10 mm cube A, a 20 mm tall tower 5 mm to its right, a boss r3 and
+    # a coaxial ring (r6, its bottom at z=12) above it.
+    sdoc = App.newDocument("SnapTest")
+    Gui.ActiveDocument = Gui.getDocument(sdoc.Name)
+    A = sdoc.addObject("Part::Box", "A")
+    A.Length = A.Width = A.Height = 10
+    T = sdoc.addObject("Part::Box", "Tower")
+    T.Length, T.Width, T.Height = 10, 10, 20
+    T.Placement.Base = V(15, 0, 0)
+    B = sdoc.addObject("Part::Cylinder", "Boss")
+    B.Radius, B.Height = 3, 10
+    B.Placement.Base = V(45, 5, 0)
+    R = sdoc.addObject("Part::Cylinder", "Ring")
+    R.Radius, R.Height = 6, 2
+    R.Placement.Base = V(45, 5, 12)
+    W = sdoc.addObject("Part::Box", "Wall")  # in front of A and to its left
+    W.Length, W.Width, W.Height = 8, 2, 10
+    W.Placement.Base = V(-20, -8, 0)
+    sdoc.recompute()
+    sview = Gui.ActiveDocument.ActiveView
+    pump(50)  # let the new document's 3D view get its real size first
+    sview.viewIsometric()
+    sview.fitAll()
+    pump(50)
+    log("snap view size", sview.getSize(), "corner at", sview.getPointOnViewport(V(15, 0, 20)),
+        "A top at", sview.getPointOnViewport(V(5, 5, 10)))
+    Gui.Selection.clearSelection()
+    Gui.runCommand("Freehand_PushPull")
+    stool = active_tool()
+    assert stool is not None and stool.view is sview
+
+    def svp(p):
+        return sview.getPointOnViewport(p)
+
+    last_raw = []
+
+    def drag_to(press, release_screen, label, release=True):
+        a = svp(press)
+        assert stool.mouse_down(a) is True, label
+        mid = ((a[0] + release_screen[0]) / 2, (a[1] + release_screen[1]) / 2)
+        stool.mouse_move(mid)
+        pump()
+        sn = stool.last_snap
+        log("  [%s] mid: raw %.3f snap %s" % (label, stool._raw_distance(mid),
+            sn and (sn.label, sn.distance)))
+        stool.mouse_move(release_screen)
+        pump()
+        snap = stool.last_snap
+        log("  [%s] end: raw %.3f snap %s" % (label, stool._raw_distance(release_screen),
+            snap and (snap.label, snap.distance)))
+        last_raw[:] = [stool._raw_distance(release_screen), stool.pixels_per_mm_along_drag()]
+        if not release:
+            stool.escape()
+            pump()
+            return snap
+        stool.mouse_up(release_screen)
+        pump()
+        log("  [%s] panel: %s" % (label, stool.panel.info.text()))
+        return snap
+
+    def newest():
+        return [o for o in sdoc.Objects if o.Name.startswith("PushPull")][-1]
+
+    # 0. A's top, cursor over the middle of the tower's top face (parallel,
+    #    flush at 10): a face snaps only when the mouse's own distance is
+    #    within FACE_SNAP_PX of it, so dragging over it stays free.
+    from freehand.tool import FACE_SNAP_PX
+    names = set(o.Name for o in sdoc.Objects)
+    m = svp(V(20, 5, 20))
+    snap = drag_to(V(5, 5, 10), m, "A top over tower top", release=False)
+    raw, ppm = last_raw
+    assert set(o.Name for o in sdoc.Objects) == names, "Esc leaves nothing"
+    near = abs(raw - 10) * ppm <= FACE_SNAP_PX
+    log("over the tower's top face: raw %.2f (%.0f px from flush), snap %s" % (
+        raw, abs(raw - 10) * ppm, snap and (snap.label, snap.distance)))
+    assert (snap is not None) == near
+    if near:
+        assert snap.label.startswith("Tower.Face") and snap.distance == 10
+
+    # 1. A's top, cursor 3 px from the tower's top corner: exactly flush.
+    c = svp(V(15, 0, 20))
+    snap = drag_to(V(5, 5, 10), (c[0] + 3, c[1] - 2), "A top")
+    pa = newest()
+    log("A top to tower corner:", pa.Distance.Value, "snap", snap and snap.label)
+    assert snap is not None and "Vertex" in snap.label
+    assert abs(pa.Distance.Value - 10) < 1e-9
+    log("panel:", stool.panel.info.text())
+    assert "flush with Tower.Vertex" in stool.panel.info.text()
+    assert sdoc.UndoNames[0] == "Push/Pull"
+
+    # 2. A's front face (y=0, facing -y) toward the middle of the wall's
+    #    back top edge (y=-6, parallel): exactly 6.
+    e = svp(V(-16, -6, 10))
+    snap = drag_to(V(5, 0, 5), (e[0], e[1] + 1), "A front")
+    pb = newest()
+    log("A front to wall edge:", pb.Distance.Value, "snap", snap and snap.label)
+    assert snap is not None and snap.label.startswith("Wall.Edge")
+    assert abs(pb.Distance.Value - 6) < 1e-9
+
+    # 4. The boss's side outward, cursor on the ring's bottom circle
+    #    (coaxial): exactly radius 6, distance 3.
+    ang = math.radians(-60)
+    u = V(math.cos(ang), math.sin(ang), 0)
+    ring_pt = svp(V(45, 5, 12) + u * 6)
+    snap = drag_to(V(45, 5, 5) + u * 3, ring_pt, "boss side")
+    pc = newest()
+    r = [fc.Surface.Radius for fc in pc.Shape.Faces if isinstance(fc.Surface, Part.Cylinder)]
+    log("boss to ring circle:", pc.Distance.Value, "radii", r, "snap", snap and snap.label)
+    assert snap is not None and snap.label.startswith("Ring.")
+    assert abs(pc.Distance.Value - 3) < 1e-9 and any(abs(x - 6) < 1e-9 for x in r)
+
+    stool.escape()
+    pump()
+    assert active_tool() is None
     assert active_tool() is None and not Gui.Control.activeDialog()
     assert Gui.isCommandActive("Freehand_PushPull") is True
 

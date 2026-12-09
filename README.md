@@ -10,7 +10,7 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 
 ## What it does today
 
-- **Click and drag:** with nothing selected, press **Push/Pull Face** to enter Push/Pull mode. Drag any face and it follows the mouse, previewing live; release to apply. Click a face without dragging and a small distance box opens next to it: type a value, Enter applies, Esc cancels. Esc (or Close in the task view) ends the mode. Works with every FreeCAD navigation style; the view still rotates and pans as usual.
+- **Click and drag:** with nothing selected, press **Push/Pull Face** to enter Push/Pull mode. Drag any face and it follows the mouse, previewing live; release to apply. While dragging, the face snaps flush to a corner, a parallel edge or face, or (for a round face) a coaxial circle under the cursor, and the snapped element is highlighted. Click a face without dragging and a small distance box opens next to it, at 0; nothing moves until you type a value. Enter applies, Esc cancels. Esc (or Close in the task view) ends the mode. Works with every FreeCAD navigation style; the view still rotates and pans as usual.
 - Or select a face on any solid (a bare `Part::Feature` or an existing `PartDesign::Body`) first and run **Push/Pull Face** for the full task panel.
 - **Planar faces** are extruded or cut along their normal.
 - **Cylindrical, conical, spherical and toroidal faces** are offset along their normal while the neighbouring faces stay where they are and are extended or trimmed to meet them: widen or shrink a hole, resize a boss or a cone, grow a dome. A hole pulled by 1.5 mm gets a radius 1.5 mm larger; a cone's end caps stay flat.
@@ -22,7 +22,7 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 
 ## What it deliberately doesn't do (yet)
 
-- **No inference while dragging yet.** A drag follows the mouse (and the grid, if Snap to grid is on), but doesn't yet snap to other geometry as you pass over it; use the task panel's Up to for that.
+- **Snapping is to what's under the cursor.** Hover a corner, edge or face to snap to it; there are no inference lines or guide points (midpoints, axes) as in SketchUp yet.
 - **No fillets, slot ends or free-form (B-spline) faces.** A face that meets its neighbour tangentially (a fillet, the round end of a slot) has no well-defined "move this face, keep the neighbours" result; change the radius in the feature that made it. B-spline faces are refused because none of the OCCT routes tried handled them reliably (see CLAUDE.md, Spike 6). Both are refused with a clear message rather than producing wrong geometry.
 - **Not in the FreeCAD Addon Manager yet.** See Installation below for the current manual method.
 

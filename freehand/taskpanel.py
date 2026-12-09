@@ -32,23 +32,16 @@ drag tool and its popup: see freehand/distancebox.py.
 
 import FreeCAD
 import FreeCADGui
-import Part
 from PySide import QtCore, QtGui
 
-from freehand.curved import _domain_samples, distance_to_point_function
-from freehand import distancebox
+from freehand import distancebox, upto
 from freehand.distancebox import DistanceBox, feature_error
-from freehand.feature import _base_and_target
 
 # Re-exported for callers and tests that used them from here.
 PREFS = distancebox.PREFS
 default_grid_step = distancebox.default_grid_step
 snap_step = distancebox.snap_step
 
-
-# A picked edge or face gives one distance when all its sample points agree
-# to within this (mm).
-_FLAT_TOL = 1e-6
 
 # The panel currently open, if any. Lets tests drive the real panel.
 _active_panel = None
@@ -146,60 +139,10 @@ class PushPullTaskPanel:
 
     # Up to: pick a vertex, edge or face ---------------------------------
 
-    def _distance_function(self):
-        """(f, kind): f maps a point in global coordinates to the distance
-        that puts the target face through it; kind is the target surface
-        type. None if the target face can no longer be found."""
-        obj = self.obj
-        base_shape, face = _base_and_target(obj)
-        if face is None:
-            return None
-        kind = getattr(obj, "TargetSurface", "") or "Plane"
-        if kind == "Plane":
-            p0 = face.Vertexes[0].Point
-            n = face.normalAt(0, 0)
-            n.normalize()
-            local = lambda q: (q - p0).dot(n)  # noqa: E731
-        else:
-            local = distance_to_point_function(base_shape, face)
-        body = obj.getParentGeoFeatureGroup()
-        to_local = body.getGlobalPlacement().inverse() if body is not None \
-            else FreeCAD.Placement()
-        return (lambda q: local(to_local.multVec(q))), kind
-
     def distance_to(self, shape):
-        """Distance that makes the target face pass through shape (a Vertex,
-        Edge or Face in global coordinates): every point of shape must be
-        at the same distance, so a flat target takes a vertex or anything
-        parallel, a round target a vertex or anything coaxial. Returns
-        (distance, None), or (None, reason)."""
-        found = self._distance_function()
-        if found is None:
-            return None, "The face being moved can no longer be found."
-        f, kind = found
-        if isinstance(shape, Part.Vertex):
-            return f(shape.Point), None
-        if isinstance(shape, Part.Edge):
-            what = "edge"
-            points = shape.discretize(16)
-        elif isinstance(shape, Part.Face):
-            what = "face"
-            # Tessellation alone is not enough: a flat disc tessellates to
-            # rim points only, which made a disc look coaxial. Add interior
-            # points from the face's own parameter domain.
-            size = max(shape.BoundBox.DiagonalLength / 40, 1e-3)
-            points = list(shape.tessellate(size)[0]) + [v.Point for v in shape.Vertexes]
-            points += [q for q, _ in _domain_samples(shape)]
-        else:
-            return None, "Pick a vertex, an edge or a face."
-        values = [f(q) for q in points]
-        if max(values) - min(values) > _FLAT_TOL:
-            if kind == "Plane":
-                return None, (f"That {what} is not parallel to the face being moved. "
-                              "Pick a vertex, or a parallel edge or face.")
-            return None, (f"That {what} is not coaxial with the round face being moved. "
-                          "Pick a vertex, or a coaxial edge or face.")
-        return values[0], None
+        """Up to distance for a picked shape: see freehand/upto.py.
+        Returns (distance, None), or (None, reason)."""
+        return upto.distance_to(upto.distance_function(self.obj), shape)
 
     def pick(self, shape, label=""):
         """Apply an Up to pick: set the distance and say what happened."""
