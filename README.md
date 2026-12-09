@@ -6,7 +6,7 @@ Freehand manipulation of objects for [FreeCAD](https://www.freecad.org/): shape 
 
 The first tool is **Push/Pull**: select a face on any solid and push or pull it to add or remove material.
 
-**Status: early, functional prototype.** The core mechanic works and is verified end-to-end in a real FreeCAD GUI, but this hasn't been used outside of development yet. See [CLAUDE.md](CLAUDE.md) for the full technical log, decisions, and open questions.
+**Status: an experiment.** Freehand explores how far SketchUp-style direct modelling can go *inside* FreeCAD while every gesture still writes ordinary parametric features. It works and is tested in a real FreeCAD GUI, but it hasn't been used outside of development yet, and it may change in any direction. If what you want is a standalone SketchUp-style modeller, look at [IngeTrazo](https://ingetrazo.com/en/) (open source, GPL-3.0). Freehand is for when you are already in FreeCAD and want your quick shaping to stay native PartDesign. See [CLAUDE.md](CLAUDE.md) for the full technical log, decisions, and open questions.
 
 ## What it does today
 
