@@ -40,7 +40,15 @@ def top_face_name(shape):
 
 try:
     log("GuiUp:", App.GuiUp)
-    import InitGui  # noqa: F401
+    # Load InitGui.py the way FreeCAD loads an add-on from Mod/: no
+    # __file__, and separate globals and locals (a plain import hides both;
+    # each broke startup loading on 26.3, see CLAUDE.md "Installed").
+    _init = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "InitGui.py")
+    _g = {"__name__": "__main__", "__builtins__": __builtins__}
+    exec(compile(open(_init).read(), _init, "exec"), _g, {})
+    log("InitGui.py loaded like FreeCAD does; workbench registered:",
+        "FreehandWorkbench" in Gui.listWorkbenches())
+    assert "FreehandWorkbench" in Gui.listWorkbenches()
     Gui.activateWorkbench("FreehandWorkbench")
     import panel_driver as pd
 

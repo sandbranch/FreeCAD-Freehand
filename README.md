@@ -28,11 +28,12 @@ The first tool is **Push/Pull**: select a face on any solid and push or pull it 
 
 ## Installation
 
-Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it manually:
+Freehand isn't listed in FreeCAD's Addon Manager yet. Until it is, install it by hand:
 
 1. Clone this repository somewhere on disk.
-2. Add it to FreeCAD's Mod path. The exact mechanism depends on your FreeCAD install (native package, Flatpak, snap, AppImage all differ). The most reliable method across installs is a small startup macro that adds the cloned path to `sys.path` and imports `InitGui`, then activates the workbench. See `CLAUDE.md`'s "Workbench shell" section for a concrete example that also documents a known Flatpak-specific Mod-folder scan gap.
-3. Restart FreeCAD (or run the macro) and select **Freehand** from the workbench dropdown.
+2. Put it in your FreeCAD user `Mod` folder, as a copy or a symbolic link (a link keeps it up to date with the clone). In FreeCAD's Python console, `App.getUserAppDataDir()` shows where that folder is; note that each FreeCAD version has its own (for example `.../FreeCAD/v1-1/` and `.../FreeCAD/v26-3/`). For the Flatpak on Linux:
+   `ln -s /path/to/FreeCAD-Freehand ~/.var/app/org.freecad.FreeCAD/data/FreeCAD/v26-3/Mod/Freehand`
+3. Restart FreeCAD and select **Freehand** from the workbench list.
 
 ## Usage
 
