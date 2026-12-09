@@ -57,6 +57,7 @@ try:
     from pivy import coin  # noqa: F401  (getCameraNode needs it loaded)
     from freehand import distancebox
     from freehand.tool import active_tool
+    from freehand.distancebox import feature_error
     distancebox.save_grid(False, 1.0)
 
     mw = Gui.getMainWindow()
@@ -108,6 +109,64 @@ try:
     assert tool.popup is None, "a drag must not open the popup"
     assert doc.UndoCount == undo0 + 1 and doc.UndoNames[0] == "Push/Pull"
     assert active_tool() is tool, "the mode stays on for the next face"
+
+    log("\n=== Dragging the same face again continues that Push/Pull ===")
+    names = set(o.Name for o in doc.Objects)
+    undo_c = doc.UndoCount
+    p = V(5, 5, 10 + pp.Distance.Value)
+    d0 = pp.Distance.Value
+    a, b = vp(p), vp(p + n * 3)
+    assert tool.mouse_down(a) is True
+    tool.mouse_move(b)
+    tool.mouse_up(b)
+    pump()
+    log("second drag on the same top: Distance", pp.Distance.Value, "new objects",
+        set(o.Name for o in doc.Objects) - names)
+    assert set(o.Name for o in doc.Objects) == names, "no new feature"
+    assert abs(pp.Distance.Value - (d0 + 3)) < 2 * tol
+    assert doc.UndoCount == undo_c + 1 and doc.UndoNames[0] == "Push/Pull"
+    doc.undo()
+    pump()
+    assert abs(pp.Distance.Value - d0) < 1e-9, "undo gives the earlier distance back"
+
+    log("\n=== Clicking it continues it too: typed 2 adds 2 ===")
+    a = vp(V(5, 5, 10 + d0))
+    tool.mouse_down(a)
+    tool.mouse_up(a)
+    pump()
+    pd._qtest().keyClicks(tool.popup.distance, "2")
+    pump()
+    pd._qtest().keyClick(tool.popup.distance, QtCore.Qt.Key_Return)
+    pump()
+    log("after typing 2: Distance", pp.Distance.Value)
+    assert set(o.Name for o in doc.Objects) == names
+    assert abs(pp.Distance.Value - (d0 + 2)) < 1e-9
+    doc.undo()
+    pump()
+
+    log("\n=== Dragged back to where it started: the feature is removed ===")
+    distancebox.save_grid(True, 1.0)  # lands exactly on 0
+    top_z = 10 + d0
+    a = vp(V(5, 5, top_z))
+    b = vp(V(5, 5, 10.2))
+    assert tool.mouse_down(a) is True
+    tool.mouse_move(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    tool.mouse_move(b)
+    pump()
+    log("  at the start position: Distance", pp.Distance.Value, "error", feature_error(pp))
+    assert pp.Distance.Value == 0 and not feature_error(pp), "0 passes the shape through"
+    assert abs(vol(pp) - 1000) < 1e-6
+    tool.mouse_up(b)
+    pump()
+    distancebox.save_grid(False, 1.0)
+    log("released:", tool.panel.info.text(), "Tip", doc.getObject("Body").Tip.Name)
+    assert doc.getObject("PushPull") is None
+    assert abs(doc.getObject("Body").Tip.Shape.Volume - 1000) < 1e-6
+    doc.undo()
+    pump()
+    pp = doc.getObject("PushPull")
+    assert pp is not None and abs(pp.Distance.Value - d0) < 1e-9
+    assert doc.getObject("Body").Tip is pp
 
     log("\n=== Snap to grid while dragging (5 mm), side face +x ===")
     distancebox.save_grid(True, 5.0)
@@ -161,10 +220,13 @@ try:
     tool.mouse_down(a)
     tool.mouse_move(b)
     pump()
-    assert doc.getObject("PushPull002") is not None
+    # The side face PushPull001 just moved: the drag continues that one.
+    log("mid-drag: PushPull001 Distance", pp2.Distance.Value)
+    assert pp2.Distance.Value > 6
     tool.escape()
     pump()
     assert set(o.Name for o in doc.Objects) == names and doc.UndoCount == undo1
+    assert pp2.Distance.Value == 5.0, "Esc puts the continued feature back"
     assert active_tool() is tool
 
     log("\n=== Click (no drag): the popup opens at 0 and nothing moves ===")
@@ -257,6 +319,7 @@ try:
     assert viewers, "no 3D view widget"
     gl = viewers[0].viewport() if hasattr(viewers[0], "viewport") else viewers[0]
     results = {}
+    pp_before = set(o.Name for o in doc.Objects if o.Name.startswith("PushPull"))
     for style in ("Gui::BlenderNavigationStyle", "Gui::CADNavigationStyle",
                   "Gui::GestureNavigationStyle", "Gui::InventorNavigationStyle",
                   "Gui::OpenCascadeNavigationStyle", "Gui::TouchpadNavigationStyle",
@@ -286,9 +349,10 @@ try:
             pump(3)
         pd_qtest.mouseRelease(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, qb)
         pump()
-        new = [doc.getObject(nm) for nm in set(o.Name for o in doc.Objects) - before]
-        new_pp = [o for o in new if o.Name.startswith("PushPull")]
-        d = new_pp[0].Distance.Value if len(new_pp) == 1 else None
+        # The same top face each time, so each drag continues the newest
+        # Push/Pull; measure how far the top moved.
+        tip = doc.getObject("Body").Tip
+        d = max(vv.Point.z for vv in tip.Shape.Vertexes) - z
         pose = (view.getCameraOrientation(), tuple(node.position.getValue().getValue()))
         # Compare pose only: the camera record also holds clipping distances,
         # which change whenever the model grows.
@@ -307,6 +371,9 @@ try:
           if r[0] is not None and abs(r[0] - 4) < 2.5 / tool.ppm and not r[1] and not r[2]}
     log("styles where a real drag works cleanly:", sorted(ok))
     assert sorted(ok) == sorted(results), "every navigation style must work"
+    added = set(o.Name for o in doc.Objects if o.Name.startswith("PushPull")) - pp_before
+    log("Push/Pull features added by 12 drags on one face:", sorted(added))
+    assert len(added) <= 1, "drags on the same face continue one feature"
     view.setNavigationType("Gui::BlenderNavigationStyle")
     pump()
 

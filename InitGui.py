@@ -24,7 +24,7 @@ class FreehandWorkbench(FreeCADGui.Workbench):
     def Initialize(self):
         from freehand import commands  # noqa: F401 - registers commands with FreeCADGui
 
-        self.command_list = ["Freehand_PushPull"]
+        self.command_list = ["Freehand_PushPull", "Freehand_Move"]
         self.appendToolbar("Freehand", self.command_list)
         self.appendMenu("Freehand", self.command_list)
 

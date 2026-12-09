@@ -242,10 +242,14 @@ class PushPullFeature:
 
     def execute(self, obj):
         distance = obj.Distance.Value
-        if distance == 0:
-            raise ValueError("Push/pull distance cannot be zero")
-
         base_shape, face = _base_and_target(obj)
+        if distance == 0 and base_shape is not None:
+            # 0 changes nothing: pass the shape through. A drag that
+            # continues this feature can pass through 0 on its way (see
+            # freehand/tool.py); the task panel still refuses to create or
+            # keep a 0 feature, as one that does nothing.
+            obj.Shape = base_shape.copy()
+            return
         kind = getattr(obj, "TargetSurface", "") or "Plane"
         if face is None:
             raise ValueError(

@@ -131,7 +131,12 @@ class PushPullTaskPanel:
         self._update_status()
 
     def error_text(self):
-        """Why the feature is currently invalid, or '' if it is fine."""
+        """Why the feature is currently invalid, or '' if it is fine. A
+        distance of 0 is valid for the feature (it passes the shape
+        through) but pointless as a new or kept Push/Pull, so the panel
+        refuses it."""
+        if abs(self.obj.Distance.Value) < 1e-9:
+            return "A distance of 0 changes nothing: enter a distance to push or pull."
         return feature_error(self.obj)
 
     def _update_status(self):

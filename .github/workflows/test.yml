@@ -86,7 +86,7 @@ jobs:
             rm -f "$LOG"
           done
 
-      - name: Run drag-mode test (Xvfb; picking needs a real OpenGL view)
+      - name: Run drag-mode and move tests (Xvfb; picking needs a real OpenGL view)
         # The click-and-drag mode picks faces and projects points in the 3D
         # view, which needs an OpenGL context; QT_QPA_PLATFORM=offscreen has
         # none in the AppImage (see CLAUDE.md Spike 6). So this one test runs
@@ -97,17 +97,19 @@ jobs:
           sudo apt-get install -y -q xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
-          LOG=spikes/gui_drag_test_out.txt
-          rm -f "$LOG"
-          QT_QPA_PLATFORM=xcb timeout 300 xvfb-run -a -s "-screen 0 1600x1200x24" \
-            ./squashfs-root/usr/bin/freecad spikes/gui_drag_test.py > /tmp/drag_stdout.log 2>&1 || true
-          cat /tmp/drag_stdout.log
-          if [ ! -f "$LOG" ]; then
-            echo "::error::gui_drag_test.py produced no output file"
-            exit 1
-          fi
-          cat "$LOG"
-          if ! grep -q "All assertions passed." "$LOG"; then
-            echo "::error::gui_drag_test.py did not complete successfully, see output above"
-            exit 1
-          fi
+          for t in gui_drag_test gui_move_test; do
+            LOG=spikes/${t}_out.txt
+            rm -f "$LOG"
+            QT_QPA_PLATFORM=xcb timeout 300 xvfb-run -a -s "-screen 0 1600x1200x24" \
+              ./squashfs-root/usr/bin/freecad spikes/$t.py > /tmp/${t}_stdout.log 2>&1 || true
+            cat /tmp/${t}_stdout.log
+            if [ ! -f "$LOG" ]; then
+              echo "::error::$t.py produced no output file"
+              exit 1
+            fi
+            cat "$LOG"
+            if ! grep -q "All assertions passed." "$LOG"; then
+              echo "::error::$t.py did not complete successfully, see output above"
+              exit 1
+            fi
+          done

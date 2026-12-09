@@ -74,9 +74,9 @@ def snap_value(value, grid):
 
 
 def feature_error(obj):
-    """Why a Push/Pull feature is currently invalid, or '' if it is fine."""
-    if obj.Distance.Value == 0:
-        return "Enter a non-zero distance."
+    """Why a Push/Pull feature is currently invalid, or '' if it is fine.
+    A distance of 0 is valid (the shape passes through); the task panel
+    refuses it on its own, as a Push/Pull that does nothing."""
     if "Invalid" in obj.State or not obj.Shape.Faces:
         text = ""
         try:

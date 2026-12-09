@@ -83,11 +83,36 @@ class _Target:
     """A face under the mouse: what make_push_pull needs, plus the picked
     point and the outward normal there, in global coordinates."""
 
-    def __init__(self, base, face, point, normal):
+    def __init__(self, base, face, point, normal, gface=None):
         self.base = base        # object to push-pull (the leaf feature)
         self.face = face        # face as the Push/Pull command reads it
         self.point = point      # global
         self.normal = normal    # global, unit, pointing out of the material
+        self.gface = gface      # the face in global coordinates
+
+
+def continued_feature(target):
+    """The Push/Pull feature to continue instead of adding a new one, or
+    None: the face being pushed is the face the Body's newest Push/Pull
+    moved (every sample point of it is at that feature's distance from the
+    face it started from). So dragging the same face again changes that
+    feature rather than piling up a new one per drag (David, 2026-12-09,
+    with a tree of 30 PushPulls after some dragging)."""
+    obj = target.base
+    if target.gface is None or type(getattr(obj, "Proxy", None)).__name__ != "PushPullFeature":
+        return None
+    body = obj.getParentGeoFeatureGroup()
+    if body is None or body.Tip is not obj or feature_error(obj):
+        return None
+    found = upto.distance_function(obj)
+    points = upto.sample_points(target.gface)
+    if found is None or not points:
+        return None
+    f, _ = found
+    d = obj.Distance.Value
+    if all(abs(f(q) - d) <= 1e-6 for q in points):
+        return obj
+    return None
 
 
 def target_at(view, pos):
@@ -126,7 +151,7 @@ def target_at(view, pos):
     eps = max(1e-3, solid.BoundBox.DiagonalLength * 1e-5)
     if solid.isInside(point + normal * eps, 0.0, False):
         normal = -normal
-    return _Target(base, face, point, normal)
+    return _Target(base, face, point, normal, gface)
 
 
 class _Snap:
@@ -303,16 +328,30 @@ class _Snapper:
         return None
 
 
-class PushPullTool:
+class ViewTool:
+    """A mode that takes left presses in the 3D view: press and drag to
+    act, click (no drag) to open a popup for typed values, Esc to cancel a
+    drag or end the mode. Subclasses (PushPullTool, freehand.move.MoveTool)
+    provide NAME, HOW (the panel's instructions) and:
+
+      find_target(pos)        what a press at pos grabs, or None
+      _start_drag(target, p0) begin a drag (may set self.press = None to refuse)
+      _apply_pending()        show the drag for self._pending (a viewport pos)
+      _end_drag(apply)        commit or cancel the drag
+      _open_popup(target)     open the click popup (sets self.popup)
+    """
+
+    NAME = ""
+    HOW = ""
+
     def __init__(self, doc):
         global _active_tool
         self.doc = doc
         self.view = FreeCADGui.getDocument(doc.Name).ActiveView
-        self.press = None       # (pos, target) of a press on a face
-        self.drag = None        # (target, screen axis, origin) while dragging
-        self.drag_obj = None    # the dragged feature; None while at 0
+        self.press = None       # (pos, target) of a press
+        self.drag = None        # set by _start_drag while dragging
         self.popup = None
-        self._pending = None    # latest drag distance not yet applied
+        self._pending = None    # latest drag position not yet applied
         self.last_global_pos = None
         self.last_snap = None   # what the current drag snapped to
         self.widget = self.view.graphicsView().viewport()
@@ -356,13 +395,11 @@ class PushPullTool:
     # The interaction, in viewport coordinates (testable without Coin) ----
 
     def mouse_down(self, pos):
-        """Press: remember it if it is on a supported face. Returns True if
-        the event is ours (so FreeCAD must not also select or navigate)."""
+        """Press: remember it if it grabs something. Returns True if the
+        event is ours (so FreeCAD must not also select or navigate)."""
         self._close_popup()
-        target = target_at(self.view, pos)
+        target = self.find_target(pos)
         if target is None:
-            self.message("Push/Pull: press on a flat, cylindrical, conical, "
-                         "spherical or toroidal face.")
             return False
         self.press = (pos, target)
         return True
@@ -378,6 +415,8 @@ class PushPullTool:
         if abs(pos[0] - p0[0]) + abs(pos[1] - p0[1]) < DRAG_THRESHOLD:
             return True
         self._start_drag(target, p0)
+        if self.drag is None:
+            return True
         self._pending = pos
         self._apply_pending()
         return True
@@ -400,12 +439,42 @@ class PushPullTool:
         if self.drag is not None:
             self._end_drag(apply=False)
             self.press = None
-            self.message("Push/Pull: drag cancelled.")
+            self.message(f"{self.NAME}: drag cancelled.")
         elif self.popup is not None:
             self.popup.finish(apply=False)
         else:
             self.stop()
             FreeCADGui.Control.closeDialog()
+
+    def popup_closed(self):
+        self.popup = None
+
+    def message(self, text):
+        self.panel.set_message(text)
+        try:
+            FreeCADGui.getMainWindow().statusBar().showMessage(text, 4000)
+        except Exception:
+            pass
+
+
+class PushPullTool(ViewTool):
+    NAME = "Push/Pull"
+    HOW = ("Drag a face to push or pull it.\n"
+           "Click a face to type a distance.\n"
+           "Esc cancels a drag; Esc again or Close ends Push/Pull.")
+
+    def __init__(self, doc):
+        self.drag_obj = None    # the dragged feature; None while at 0
+        self.continued = None   # the feature a drag continues, if any
+        self.base_distance = 0.0
+        super().__init__(doc)
+
+    def find_target(self, pos):
+        target = target_at(self.view, pos)
+        if target is None:
+            self.message("Push/Pull: press on a flat, cylindrical, conical, "
+                         "spherical or toroidal face.")
+        return target
 
     # Dragging ----------------------------------------------------------
 
@@ -420,11 +489,20 @@ class PushPullTool:
         return obj, None
 
     def _start_drag(self, target, press_pos):
-        obj, error = self._create(target, DEFAULT_DISTANCE)
-        if obj is None:
-            self.message(f"Push/Pull: {error}")
-            self.press = None
-            return
+        cont = continued_feature(target)
+        if cont is not None:
+            # Dragging the face the newest Push/Pull moved: change that one.
+            self.doc.openTransaction("Push/Pull")
+            obj = cont
+            self.base_distance = cont.Distance.Value
+        else:
+            obj, error = self._create(target, DEFAULT_DISTANCE)
+            if obj is None:
+                self.message(f"Push/Pull: {error}")
+                self.press = None
+                return
+            self.base_distance = 0.0
+        self.continued = cont
         v = self.view
         p = target.point
         n = target.normal
@@ -455,7 +533,10 @@ class PushPullTool:
     def _drag_distance(self, pos):
         """(distance, snap): the distance for the mouse at viewport pos, and
         what it snapped to (a _Snap) or None."""
-        raw = self._raw_distance(pos)
+        # Distances here are the feature's whole distance: when continuing
+        # a feature, the drag adds to what it had (snapping and the grid
+        # work on the whole, so the face lands flush or on a grid line).
+        raw = self.base_distance + self._raw_distance(pos)
         snap = self.snapper.find(pos, raw)
         if snap is not None:
             return snap.distance, snap
@@ -518,6 +599,11 @@ class PushPullTool:
         to grid on; measured: the first 18 px of a drag on a 1 mm grid).
         Leaving 0 creates the feature again."""
         obj = self.drag_obj
+        if self.continued is not None:
+            if obj.Distance.Value != d:
+                obj.Distance = d    # 0 is fine here: the shape passes through
+                self.doc.recompute()
+            return obj
         if abs(d) < 1e-9:
             if obj is not None:
                 self.drag_obj = None
@@ -546,6 +632,18 @@ class PushPullTool:
             self.message("Push/Pull: nothing changed.")
             return
         error = feature_error(obj) if apply else "cancelled"
+        if self.continued is not None and apply and not error:
+            if abs(obj.Distance.Value - self.base_distance) < 1e-9:
+                self.doc.abortTransaction()
+                self.message("Push/Pull: nothing changed.")
+                return
+            if abs(obj.Distance.Value) < 1e-9:
+                # Dragged back to where the face started: the feature does
+                # nothing now, so take it out (same undo step).
+                self._remove_feature(obj)
+                self.doc.commitTransaction()
+                self.message("Push/Pull: back to the start; removed.")
+                return
         if apply and not error:
             self.doc.commitTransaction()
             self.message(f"Push/Pull: {obj.Distance.Value:.2f} mm applied" + (
@@ -556,6 +654,19 @@ class PushPullTool:
             if apply:
                 self.message(f"Push/Pull not applied: {error}")
 
+    def _remove_feature(self, obj):
+        body = obj.getParentGeoFeatureGroup()
+        prev = obj.BaseFeature
+        if body is not None:
+            body.removeObject(obj)
+            if body.Tip is None and prev is not None and prev in body.Group:
+                body.Tip = prev
+        self.doc.removeObject(obj.Name)
+        if prev is not None and prev.ViewObject is not None and body is not None \
+                and body.Tip is prev:
+            prev.ViewObject.Visibility = True
+        self.doc.recompute()
+
     # Click popup -------------------------------------------------------
 
     def _open_popup(self, target):
@@ -564,17 +675,6 @@ class PushPullTool:
         self.popup = DistancePopup(self, target)
         self.popup.show_at(self.last_global_pos or QtGui.QCursor.pos())
 
-    def popup_closed(self):
-        self.popup = None
-
-    # Feedback ----------------------------------------------------------
-
-    def message(self, text):
-        self.panel.set_message(text)
-        try:
-            FreeCADGui.getMainWindow().statusBar().showMessage(text, 4000)
-        except Exception:
-            pass
 
 
 def _event_pos(event):
@@ -619,6 +719,27 @@ class _ViewFilter(QtCore.QObject):
         return False
 
 
+def show_popup_at(popup, global_pos):
+    """Show popup just below right of the click, kept on the screen
+    (flipped to the other side of the click near the right or bottom
+    edge)."""
+    popup.adjustSize()
+    size = popup.sizeHint()
+    pos = global_pos + QtCore.QPoint(16, 16)
+    screen = QtGui.QApplication.screenAt(global_pos) or QtGui.QApplication.primaryScreen()
+    area = screen.availableGeometry()
+    if pos.x() + size.width() > area.right():
+        pos.setX(global_pos.x() - 16 - size.width())
+    if pos.y() + size.height() > area.bottom():
+        pos.setY(global_pos.y() - 16 - size.height())
+    pos.setX(max(area.left(), min(pos.x(), area.right() - size.width())))
+    pos.setY(max(area.top(), min(pos.y(), area.bottom() - size.height())))
+    popup.move(pos)
+    popup.show()
+    popup.raise_()
+    popup.activateWindow()
+
+
 class DistancePopup(QtGui.QFrame):
     """The small distance box next to a clicked face. It opens at 0 and
     creates the feature only when a non-zero distance is typed, so a click
@@ -629,6 +750,10 @@ class DistancePopup(QtGui.QFrame):
                          QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
         self.tool = tool
         self.target = target
+        # Clicking the face the newest Push/Pull moved: the typed distance
+        # is added to that feature instead of making a new one.
+        self.continued = continued_feature(target)
+        self.base_distance = self.continued.Distance.Value if self.continued else 0.0
         self.obj = None
         self.doc = tool.doc
         self.setFrameShape(QtGui.QFrame.StyledPanel)
@@ -652,23 +777,7 @@ class DistancePopup(QtGui.QFrame):
         return self.obj.Distance.Value if self.obj is not None else 0.0
 
     def show_at(self, global_pos):
-        """Show just below right of the click, kept on the screen (flipped
-        to the other side of the click near the right or bottom edge)."""
-        self.adjustSize()
-        size = self.sizeHint()
-        pos = global_pos + QtCore.QPoint(16, 16)
-        screen = QtGui.QApplication.screenAt(global_pos) or QtGui.QApplication.primaryScreen()
-        area = screen.availableGeometry()
-        if pos.x() + size.width() > area.right():
-            pos.setX(global_pos.x() - 16 - size.width())
-        if pos.y() + size.height() > area.bottom():
-            pos.setY(global_pos.y() - 16 - size.height())
-        pos.setX(max(area.left(), min(pos.x(), area.right() - size.width())))
-        pos.setY(max(area.top(), min(pos.y(), area.bottom() - size.height())))
-        self.move(pos)
-        self.show()
-        self.raise_()
-        self.activateWindow()
+        show_popup_at(self, global_pos)
         self.distance.setFocus()
         self.distance.selectAll()
 
@@ -677,6 +786,21 @@ class DistancePopup(QtGui.QFrame):
         self.error.setVisible(bool(text))
 
     def set_distance(self, value):
+        if self.continued is not None:
+            if abs(value) < 1e-9:
+                if self.obj is not None:
+                    self.obj = None
+                    self.doc.abortTransaction()
+                    self.doc.recompute()
+                self._show_error("")
+                return
+            if self.obj is None:
+                self.doc.openTransaction("Push/Pull")
+                self.obj = self.continued
+            self.obj.Distance = self.base_distance + value
+            self.doc.recompute()
+            self._show_error(feature_error(self.obj))
+            return
         if abs(value) < 1e-9:
             # Back to nothing: take the feature away again.
             if self.obj is not None:
@@ -705,6 +829,10 @@ class DistancePopup(QtGui.QFrame):
         self.done = True
         if self.obj is None:
             self.tool.message("Push/Pull: nothing changed.")
+        elif apply and self.continued is not None and abs(self.obj.Distance.Value) < 1e-9:
+            self.tool._remove_feature(self.obj)
+            self.doc.commitTransaction()
+            self.tool.message("Push/Pull: back to the start; removed.")
         elif apply:
             self.doc.commitTransaction()
             self.tool.message(f"Push/Pull: {self.obj.Distance.Value:.2f} mm applied.")
@@ -741,12 +869,9 @@ class ToolPanel:
     def __init__(self, tool):
         self.tool = tool
         self.form = QtGui.QWidget()
-        self.form.setWindowTitle("Push/Pull")
+        self.form.setWindowTitle(tool.NAME)
         layout = QtGui.QVBoxLayout(self.form)
-        how = QtGui.QLabel(
-            "Drag a face to push or pull it.\n"
-            "Click a face to type a distance.\n"
-            "Esc cancels a drag; Esc again or Close ends Push/Pull.")
+        how = QtGui.QLabel(tool.HOW)
         how.setWordWrap(True)
         layout.addWidget(how)
         row = QtGui.QHBoxLayout()

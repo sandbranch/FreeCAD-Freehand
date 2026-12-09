@@ -72,4 +72,25 @@ class PushPullFaceCommand:
         FreeCADGui.ActiveDocument.setEdit(obj, 0)
 
 
+class MoveCommand:
+    def GetResources(self):
+        return {
+            "Pixmap": os.path.join(_ICON_DIR, "Move.svg"),
+            "MenuText": "Move",
+            "ToolTip": "Drag an object to move it, snapping to corners and edges "
+                       "of other objects; click it to type an offset",
+        }
+
+    def IsActive(self):
+        return FreeCAD.ActiveDocument is not None and \
+            FreeCADGui.ActiveDocument is not None and \
+            not FreeCADGui.Control.activeDialog()
+
+    def Activated(self):
+        from freehand.move import MoveTool
+        FreeCADGui.Selection.clearSelection()
+        MoveTool(FreeCAD.ActiveDocument)
+
+
 FreeCADGui.addCommand("Freehand_PushPull", PushPullFaceCommand())
+FreeCADGui.addCommand("Freehand_Move", MoveCommand())
